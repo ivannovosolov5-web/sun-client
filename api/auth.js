@@ -1,4 +1,5 @@
 const { Pool } = require('pg');
+const { connectTurso } = require('../lib/turso-auth');
 const { createHash, randomBytes, scrypt, timingSafeEqual, randomUUID } = require('node:crypto');
 const { promisify } = require('node:util');
 const derive = promisify(scrypt);
@@ -15,6 +16,7 @@ const schema = 'CREATE SCHEMA IF NOT EXISTS sun_private;' +
 'CREATE TABLE IF NOT EXISTS sun_private.sun_rate (bucket text PRIMARY KEY, attempts integer NOT NULL, expires timestamptz NOT NULL);';
 let pool, initialized;
 function database() {
+  if (process.env.VERCEL_ENV !== 'production' && process.env.TURSO_DATABASE_URL) return connectTurso();
   if (!process.env.POSTGRES_URL) throw new Error('Storage unavailable');
   pool ??= new Pool({ connectionString: process.env.POSTGRES_URL, max: 2, connectionTimeoutMillis: 5000 });
   initialized ??= pool.query(schema).catch(error => { initialized = null; throw error; });
@@ -126,7 +128,8 @@ module.exports = async function handler(req, res) {
       if (!validToken(b.id) || !validToken(b.secret)) return reply(res,400,{error:'Неверный запрос лаунчера'});
       const secret = token();
       const query = "WITH consumed AS (DELETE FROM sun_private.sun_pairs WHERE id=$1 AND challenge=$2 AND expires>now() AND user_id IS NOT NULL RETURNING user_id), issued AS (INSERT INTO sun_private.sun_sessions SELECT $3,user_id,'desktop',now()+interval '12 hours' FROM consumed RETURNING user_id) SELECT u.* FROM issued JOIN sun_private.sun_users u ON u.id=issued.user_id";
-      const user = (await db.query(query,[b.id,hash(b.secret),hash(secret)])).rows[0];
+      const user = db.consumePair ? await db.consumePair(b.id,hash(b.secret),hash(secret))
+        : (await db.query(query,[b.id,hash(b.secret),hash(secret)])).rows[0];
       if (user) return reply(res,200,{token:secret,user:profile(user)});
       const pending = (await db.query('SELECT 1 FROM sun_private.sun_pairs WHERE id=$1 AND challenge=$2 AND expires>now()',[b.id,hash(b.secret)])).rowCount;
       return reply(res,pending ? 202 : 410,{pending:!!pending});
