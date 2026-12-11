@@ -30,7 +30,7 @@
       ]
     }
   ],
-  "buildCommand": "mkdir -p public && cp index.html site.css site.js public/",
+  "buildCommand": "node scripts/check-storage.mjs && mkdir -p public && cp index.html site.css site.js public/",
   "outputDirectory": "public",
   "rewrites": [
     {
