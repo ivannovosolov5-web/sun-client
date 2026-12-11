@@ -25,9 +25,22 @@
         },
         {
           "key": "Content-Security-Policy",
-          "value": "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
+          "value": "default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
         }
       ]
     }
-  ]
+  ],
+  "buildCommand": "mkdir -p public && cp index.html site.css site.js public/",
+  "outputDirectory": "public",
+  "rewrites": [
+    {
+      "source": "/api/:route*",
+      "destination": "/api/index?route=:route*"
+    }
+  ],
+  "functions": {
+    "api/index.py": {
+      "includeFiles": "vercel.json"
+    }
+  }
 }
