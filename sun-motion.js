@@ -15,7 +15,7 @@ if (!reduceMotion.matches) {
   }).catch(() => {});
   import('https://cdn.jsdelivr.net/npm/motion@11.11.13/+esm').then(({ animate }) => {
     if (reduceMotion.matches) return;
-    const sun = animate('.sun-disc', { scale: [1, 1.035, 1], opacity: [0.9, 1, 0.9] }, { duration: 5, repeat: Infinity, ease: 'easeInOut' });
+    const sun = animate('.eclipse-art', { scale: [1, 1.025, 1] }, { duration: 13, repeat: Infinity, ease: 'easeInOut' });
     // Particle Line, adapted from Bklit UI's chart motif for the static page.
     const path = document.querySelector('#solar-particle-path');
     const points = [...document.querySelectorAll('.solar-particle')];
