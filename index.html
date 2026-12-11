@@ -720,9 +720,48 @@ function showPairing() {
   });
   pairing.append(button);
 }
+const deviceCodeState = new URLSearchParams(location.hash.split('?')[1] || '').get('desktop');
+function showDesktopCode() {
+  if (!deviceCodeState || !/^[\w-]{43}$/.test(deviceCodeState)) return;
+  pairing.hidden = false;
+  pairing.replaceChildren();
+  const text = document.createElement('p');
+  text.textContent = me ? 'Если ты сам открыл лоадер Sun Client, получи код входа.' : 'Войди в аккаунт Sun Client, чтобы получить код для лоадера.';
+  pairing.append(text);
+  if (!me) return;
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'btn btn-sun';
+  button.textContent = 'Получить код для лоадера';
+  button.onclick = async () => {
+    button.disabled = true;
+    try {
+      const {code} = await api('/api/launcher/ticket', {state:deviceCodeState});
+      const input = document.createElement('input');
+      input.readOnly = true;
+      input.value = code;
+      input.setAttribute('aria-label','Код входа для Sun Client');
+      const copy = document.createElement('button');
+      copy.type = 'button';
+      copy.className = 'btn btn-ghost';
+      copy.textContent = 'Скопировать код';
+      copy.onclick = async () => {
+        try { await navigator.clipboard.writeText(code); text.textContent = 'Код скопирован. Вернись в лоадер и нажми «Вставить код».'; }
+        catch { input.select(); text.textContent = 'Нажми Ctrl+C, затем вставь код в лоадере.'; }
+      };
+      text.textContent = 'Скопируй код и вставь его в лоадере. Код действует пять минут.';
+      button.replaceWith(input,copy);
+    } catch (error) {
+      text.textContent = error.message;
+      button.disabled = false;
+    }
+  };
+  pairing.append(button);
+}
 function applyUser(u) {
   me = u;
   showPairing();
+  showDesktopCode();
   $('nav-admin').hidden = !(u && u.role === 'admin');
   $('nav-profile').textContent = u ? u.username : 'Войти';
 }

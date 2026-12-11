@@ -1,6 +1,6 @@
 const { Pool } = require('pg');
 const { connectTurso } = require('../lib/turso-auth');
-const { createHash, randomBytes, scrypt, timingSafeEqual, randomUUID } = require('node:crypto');
+const { createHash, randomBytes, scrypt, timingSafeEqual, randomUUID, createPrivateKey, sign } = require('node:crypto');
 const { promisify } = require('node:util');
 const derive = promisify(scrypt);
 const hash = value => createHash('sha256').update(value).digest('hex');
@@ -57,7 +57,7 @@ module.exports = async function handler(req, res) {
   res.setHeader('Cache-Control','no-store');
   const path = new URL(req.url, 'http://localhost').searchParams.get('action');
   const get = req.method === 'GET';
-  const websiteWrites = ['/register','/login','/logout','/launcher/approve'];
+  const websiteWrites = ['/register','/login','/logout','/launcher/approve','/launcher/ticket'];
   const publicPosts = ['/launcher/start','/launcher/exchange'];
   if (get ? !['/me','/launcher','/launcher/session'].includes(path) : req.method !== 'POST' || !websiteWrites.concat(publicPosts).includes(path)) {
     return reply(res,404,{error:'Этот раздел пока недоступен'});
@@ -73,7 +73,7 @@ module.exports = async function handler(req, res) {
   const b = req.body && typeof req.body === 'object' ? req.body : {};
   try {
     const db = await database();
-    if (['/register','/login','/launcher/start','/launcher/exchange'].includes(path) && !await limit(db,req,path))
+    if (['/register','/login','/launcher/start','/launcher/exchange','/launcher/ticket'].includes(path) && !await limit(db,req,path))
       return reply(res,429,{error:'Слишком много запросов. Попробуйте позже.'});
     if (path === '/launcher') return reply(res,200,{available:false,browserLogin:true});
     if (path === '/me') {
@@ -116,6 +116,16 @@ module.exports = async function handler(req, res) {
       const id = token();
       await db.query("INSERT INTO sun_private.sun_pairs (id,challenge,expires) VALUES ($1,$2,now()+interval '5 minutes')",[id,b.challenge]);
       return reply(res,200,{id});
+    }
+    if (path === '/launcher/ticket') {
+      const user = await sessionUser(db,readCookie(req),'web');
+      if (!user) return reply(res,401,{error:'Сначала войдите на сайт'});
+      if (!validToken(b.state)) return reply(res,400,{error:'Неверный запрос лаунчера'});
+      const key = process.env.SUN_LAUNCHER_PREVIEW_SIGNING_KEY;
+      if (!key) return reply(res,503,{error:'Выдача кодов пока недоступна'});
+      const payload = Buffer.from(JSON.stringify({aud:'sun-client-preview',state:b.state,username:user.username,exp:Math.floor(Date.now()/1000)+300})).toString('base64url');
+      const signature = sign('sha256',Buffer.from(payload),createPrivateKey({key:Buffer.from(key,'base64'),type:'pkcs8',format:'der'})).toString('base64url');
+      return reply(res,200,{code:payload+'.'+signature});
     }
     if (path === '/launcher/approve') {
       const user = await sessionUser(db,readCookie(req),'web');
