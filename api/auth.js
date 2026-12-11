@@ -14,13 +14,26 @@ const schema = 'CREATE SCHEMA IF NOT EXISTS sun_private;' +
 'CREATE TABLE IF NOT EXISTS sun_private.sun_sessions (digest text PRIMARY KEY, user_id uuid NOT NULL REFERENCES sun_private.sun_users(id), kind text NOT NULL, expires timestamptz NOT NULL);' +
 'CREATE TABLE IF NOT EXISTS sun_private.sun_pairs (id text PRIMARY KEY, challenge text NOT NULL, user_id uuid REFERENCES sun_private.sun_users(id), expires timestamptz NOT NULL);' +
 'CREATE TABLE IF NOT EXISTS sun_private.sun_rate (bucket text PRIMARY KEY, attempts integer NOT NULL, expires timestamptz NOT NULL);';
-let pool, initialized;
+let initialized;
+async function postgres() {
+  const url = new URL(process.env.POSTGRES_URL);
+  let ssl = { rejectUnauthorized: true };
+  if (url.hostname.endsWith('.supabase.com') || url.hostname.endsWith('.supabase.co')) {
+    const response = await fetch('https://supabase.com/prod-ca-2021.crt', { signal: AbortSignal.timeout(5000) });
+    if (!response.ok) throw new Error('Supabase CA unavailable');
+    const ca = await response.text();
+    if (!ca.includes('-----BEGIN CERTIFICATE-----')) throw new Error('Supabase CA invalid');
+    ssl = { ca, rejectUnauthorized: true };
+  }
+  for (const parameter of ['ssl','sslmode','sslcert','sslkey','sslrootcert']) url.searchParams.delete(parameter);
+  const pool = new Pool({ connectionString: url.toString(), ssl, max: 2, connectionTimeoutMillis: 7000 });
+  try { await pool.query(schema); return pool; }
+  catch (error) { await pool.end(); throw error; }
+}
 function database() {
   if (process.env.VERCEL_ENV !== 'production' && process.env.TURSO_DATABASE_URL) return connectTurso();
   if (!process.env.POSTGRES_URL) throw new Error('Storage unavailable');
-  pool ??= new Pool({ connectionString: process.env.POSTGRES_URL, max: 2, connectionTimeoutMillis: 5000 });
-  initialized ??= pool.query(schema).catch(error => { initialized = null; throw error; });
-  return initialized.then(() => pool);
+  return initialized ??= postgres().catch(error => { initialized = null; throw error; });
 }
 function reply(res, status, data) { return res.status(status).json(data); }
 function profile(user) {
