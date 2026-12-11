@@ -541,103 +541,7 @@ body{min-height:100vh}
 <div class="toast" id="toast" role="status"></div>
 
 <script>
-/* ДЕМО: имитация сервера прямо в браузере. Данные живут только в этой вкладке. */
-(function () {
-  const DAY = 86400000, now = () => Date.now();
-  const db = { users: [], keys: [], apps: [], videos: [], me: null, uid: 1000 };
-  const rnd = (n) => Array.from({ length: n }, () => '0123456789ABCDEF'[Math.floor(Math.random() * 16)]).join('');
-  const subActive = (u) => u.sub === -1 || u.sub > now();
-  const roleOf = (u) => u.admin ? 'admin' : u.media ? 'media' : subActive(u) ? 'subscriber' : 'user';
-  const pub = (u) => ({ uid: u.uid, username: u.username, email: u.email, role: roleOf(u), isMedia: !!u.media,
-    subscription: subActive(u) ? (u.sub === -1 ? 'forever' : u.sub) : null, hwid: u.hwid ? u.hwid.slice(0, 6) + '…' + u.hwid.slice(-4) : null,
-    hwidBound: !!u.hwid, createdAt: u.created });
-  const ext = (u, d) => u.sub === -1 || d === 0 ? -1 : Math.max(now(), u.sub) + d * DAY;
-  class E extends Error { constructor(s, m) { super(m); this.s = s; } }
-  const need = () => { if (!db.me) throw new E(401, 'Войдите в аккаунт'); return db.me; };
-  const admin = () => { const u = need(); if (!u.admin) throw new E(403, 'Нет доступа'); return u; };
-  const s = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
-  function video(url) {
-    let u; try { u = new URL(url); } catch { return null; }
-    const h = u.hostname.replace(/^www\./, '');
-    if (h === 'youtu.be' || h.endsWith('youtube.com')) { const id = u.searchParams.get('v') || u.pathname.split('/').filter(Boolean).pop(); return id && id.length >= 6 ? { p: 'youtube', id, url } : null; }
-    if (h.endsWith('tiktok.com')) { const m = u.pathname.match(/\/video\/(\d+)/); return m ? { p: 'tiktok', id: m[1], url } : null; }
-    return null;
-  }
-  const routes = {
-    'GET /api/me': () => ({ user: db.me ? pub(db.me) : null }),
-    'POST /api/register': (b) => {
-      const email = s(b.email, 120).toLowerCase(), username = s(b.username, 20), pw = b.password || '';
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) throw new E(400, 'Введите корректную почту');
-      if (!/^[A-Za-z0-9_]{3,20}$/.test(username)) throw new E(400, 'Юзернейм: 3–20 символов, латиница, цифры и _');
-      if (pw.length < 8) throw new E(400, 'Пароль должен быть от 8 символов');
-      if (db.users.some((u) => u.email === email)) throw new E(409, 'Эта почта уже зарегистрирована');
-      if (db.users.some((u) => u.username.toLowerCase() === username.toLowerCase())) throw new E(409, 'Этот юзернейм занят');
-      const u = { uid: ++db.uid + 1, username, email, pw, admin: username.toLowerCase() === 'admin', media: false, sub: 0, hwid: null, created: now() };
-      db.users.push(u); db.me = u; return { user: pub(u) };
-    },
-    'POST /api/login': (b) => {
-      const l = s(b.login, 120).toLowerCase();
-      const u = db.users.find((x) => x.username.toLowerCase() === l || x.email === l);
-      if (!u || u.pw !== b.password) throw new E(401, 'Неверный логин или пароль');
-      db.me = u; return { user: pub(u) };
-    },
-    'POST /api/logout': () => { db.me = null; return { ok: true }; },
-    'POST /api/redeem': (b) => {
-      const u = need(), k = db.keys.find((x) => x.key === s(b.key, 60).toUpperCase());
-      if (!k) throw new E(404, 'Ключ не найден'); if (k.usedBy) throw new E(409, 'Ключ уже активирован');
-      k.usedBy = u.username; k.usedAt = now(); u.sub = ext(u, k.days); return { user: pub(u) };
-    },
-    'POST /api/hwid/reset': () => { throw new E(402, 'Сброс HWID платный. Оплатите в профиле, админ сбросит привязку.'); },
-    'GET /api/launcher': () => ({ available: false }),
-    'POST /api/partner': (b) => {
-      const u = need();
-      if (!s(b.description, 1000) || !s(b.channel, 300) || !s(b.telegram, 64) || !s(b.promo, 32)) throw new E(400, 'Заполните все поля');
-      if (!/^https?:\/\//i.test(b.channel)) throw new E(400, 'Ссылка на канал должна начинаться с https://');
-      if (u.media) throw new E(409, 'Вы уже медиа-партнёр');
-      if (db.apps.some((a) => a.u === u && a.status === 'pending')) throw new E(409, 'Ваша заявка уже на рассмотрении');
-      db.apps.push({ id: db.apps.length + 1, u, description: s(b.description, 1000), channel: s(b.channel, 300), telegram: s(b.telegram, 64), promo: s(b.promo, 32), status: 'pending', created_at: now() });
-      return { ok: true };
-    },
-    'GET /api/partner/status': () => { const u = need(); const a = [...db.apps].reverse().find((x) => x.u === u); return { status: u.media ? 'accepted' : a ? a.status : null }; },
-    'GET /api/media/videos': () => { const u = need(); return { videos: db.videos.filter((v) => v.u === u).reverse(), domain: 'sunclient.example' }; },
-    'POST /api/media/video': (b) => {
-      const u = need(); if (!u.media && !u.admin) throw new E(403, 'Раздел доступен только роли «Медиа»');
-      const p = video(s(b.url, 300)); if (!p) throw new E(400, 'Вставьте ссылку на видео TikTok или YouTube');
-      if (db.videos.some((v) => v.id === p.id && v.p === p.p && (v.u !== u || v.status === 'approved'))) throw new E(409, 'Это видео уже отправлено');
-      // ДЕМО: настоящий сервер читает описание и просмотры видео. Здесь результат зависит от последнего символа ссылки.
-      const ok = /[02468a-m]$/i.test(p.id);
-      const v = { id: db.videos.length + 1, u, username: u.username, platform: p.p, video_id: p.id, id_: p.id, url: p.url, views: ok ? (p.p === 'tiktok' ? 1500 : 350) : 120, status: ok ? 'approved' : 'rejected',
-        reason: ok ? '' : 'мало просмотров: 120 из ' + (p.p === 'tiktok' ? 1000 : 300), created_at: now() };
-      v.id = p.id; db.videos = db.videos.filter((x) => !(x.id === p.id && x.u === u)); db.videos.push(v);
-      return { status: v.status, views: v.views, reason: v.reason };
-    },
-    'GET /api/admin/videos': () => { admin(); return { videos: [...db.videos].reverse().map((v, i) => ({ ...v, id: v.id })) }; },
-    'POST /api/admin/videos/decide': (b) => { admin(); const v = db.videos.find((x) => x.id === b.id); if (!v) throw new E(404, 'Ролик не найден'); v.status = b.action === 'approve' ? 'approved' : 'rejected'; v.reason = b.action === 'approve' ? 'Принято администратором' : 'Отклонено администратором'; return { ok: true }; },
-    'POST /api/admin/keys': (b) => {
-      admin(); if (![3, 7, 30, 365, 0].includes(Number(b.days))) throw new E(400, 'Неверный срок');
-      const key = `SUN-${rnd(8)}-${rnd(8)}-${rnd(8)}`; db.keys.push({ key, days: Number(b.days), created_at: now(), usedBy: null }); return { key, days: Number(b.days) };
-    },
-    'GET /api/admin/keys': () => { admin(); return { keys: [...db.keys].reverse().map((k) => ({ key: k.key, days: k.days, created_at: k.created_at, used_by: k.usedBy })) }; },
-    'POST /api/admin/grant': (b) => {
-      admin(); const u = db.users.find((x) => x.username.toLowerCase() === s(b.username, 20).toLowerCase()); const d = Math.floor(Number(b.days));
-      if (!u) throw new E(404, 'Пользователь не найден'); if (!(d >= 1 && d <= 3650)) throw new E(400, 'Количество дней: от 1 до 3650');
-      u.sub = ext(u, d); return { ok: true, username: u.username };
-    },
-    'POST /api/admin/hwid-reset': (b) => { admin(); const u = db.users.find((x) => x.username.toLowerCase() === s(b.username, 20).toLowerCase()); if (!u) throw new E(404, 'Пользователь не найден'); u.hwid = null; return { ok: true, username: u.username }; },
-    'GET /api/admin/applications': () => { admin(); return { applications: [...db.apps].reverse().map((a) => ({ ...a, username: a.u.username, uid: a.u.uid })) }; },
-    'POST /api/admin/applications/decide': (b) => {
-      admin(); const a = db.apps.find((x) => x.id === b.id); if (!a) throw new E(404, 'Заявка не найдена'); if (a.status !== 'pending') throw new E(409, 'Заявка уже обработана');
-      a.status = b.action === 'accept' ? 'accepted' : 'rejected'; if (b.action === 'accept') a.u.media = true; return { ok: true };
-    },
-  };
-  window.fetch = async (path, opt = {}) => {
-    const key = `${(opt.method || 'GET').toUpperCase()} ${String(path).split('?')[0]}`;
-    const h = routes[key]; let status = 200, data;
-    try { if (!h) throw new E(404, 'Не найдено'); data = h(opt.body ? JSON.parse(opt.body) : {}); }
-    catch (e) { status = e.s || 500; data = { error: e.s ? e.message : 'Ошибка' }; }
-    return new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } });
-  };
-})();
+
 
 </script>
 <script>
@@ -671,7 +575,7 @@ function el(tag, props = {}, ...kids) {
 async function api(path, body) {
   const opt = body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
   let r;
-  try { r = await fetch(path, opt); } catch { throw new Error('Нет связи с сервером'); }
+  try { r = await fetch('/api/auth?action=' + encodeURIComponent(path.slice(4)), opt); } catch { throw new Error('Нет связи с сервером'); }
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(data.error || 'Ошибка');
   return data;
@@ -755,7 +659,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePay()
 /* ---------- роутинг ---------- */
 const VIEWS = ['home', 'pricing', 'partner', 'profile', 'admin'];
 function route() {
-  let r = location.hash.replace('#', '') || 'home';
+  let r = location.hash.slice(1).split('?')[0] || 'home';
   if (!VIEWS.includes(r)) r = 'home';
   if (r === 'admin' && !(me && me.role === 'admin')) r = me ? 'profile' : 'home'; // вкладка только для админа
   document.querySelectorAll('.view').forEach((v) => (v.hidden = v.dataset.view !== r));
@@ -773,8 +677,38 @@ $('burger').addEventListener('click', () => {
 });
 
 /* ---------- сессия ---------- */
+const pairId = new URLSearchParams(location.hash.split('?')[1] || '').get('pair');
+const pairing = document.createElement('div');
+pairing.className = 'wrap';
+pairing.hidden = true;
+document.querySelector('main').prepend(pairing);
+function showPairing() {
+  if (!pairId || !/^[\w-]{43}$/.test(pairId)) return;
+  pairing.hidden = false;
+  pairing.replaceChildren();
+  const text = document.createElement('p');
+  text.textContent = me ? 'Подтверди вход только если сам открыл лоадер Sun Client.' : 'Войди в аккаунт Sun Client, чтобы продолжить вход в лоадере.';
+  pairing.append(text);
+  if (!me) return;
+  const button = document.createElement('button');
+  button.className = 'btn btn-sun';
+  button.textContent = 'Подтвердить вход в лоадере';
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    try {
+      await api('/api/launcher/approve', { id: pairId });
+      text.textContent = 'Вход подтверждён. Вернись в лоадер.';
+      button.remove();
+    } catch (error) {
+      text.textContent = error.message;
+      button.disabled = false;
+    }
+  });
+  pairing.append(button);
+}
 function applyUser(u) {
   me = u;
+  showPairing();
   $('nav-admin').hidden = !(u && u.role === 'admin');
   $('nav-profile').textContent = u ? u.username : 'Войти';
 }
