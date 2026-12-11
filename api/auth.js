@@ -19,11 +19,7 @@ async function postgres() {
   const url = new URL(process.env.POSTGRES_URL);
   let ssl = { rejectUnauthorized: true };
   if (url.hostname.endsWith('.supabase.com') || url.hostname.endsWith('.supabase.co')) {
-    const response = await fetch('https://supabase.com/prod-ca-2021.crt', { signal: AbortSignal.timeout(5000) });
-    if (!response.ok) throw new Error('Supabase CA unavailable');
-    const ca = await response.text();
-    if (!ca.includes('-----BEGIN CERTIFICATE-----')) throw new Error('Supabase CA invalid');
-    ssl = { ca, rejectUnauthorized: true };
+    ssl = { ca: require('../lib/supabase-ca'), rejectUnauthorized: true };
   }
   for (const parameter of ['ssl','sslmode','sslcert','sslkey','sslrootcert']) url.searchParams.delete(parameter);
   const pool = new Pool({ connectionString: url.toString(), ssl, max: 2, connectionTimeoutMillis: 7000 });
