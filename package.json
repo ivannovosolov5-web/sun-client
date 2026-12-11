@@ -1,0 +1,8 @@
+{
+  "name": "sun-client",
+  "private": true,
+  "dependencies": {
+    "pg": "8.23.1",
+    "@libsql/client": "0.18.0"
+  }
+}
