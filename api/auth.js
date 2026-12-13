@@ -12,6 +12,7 @@ const passwordOptions = { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 };
 const schema = 'CREATE SCHEMA IF NOT EXISTS sun_private;' +
 'CREATE TABLE IF NOT EXISTS sun_private.sun_users (id uuid PRIMARY KEY, email text UNIQUE NOT NULL, username text NOT NULL, username_key text UNIQUE NOT NULL, salt text NOT NULL, digest text NOT NULL, created_at timestamptz DEFAULT now());' +
 'CREATE TABLE IF NOT EXISTS sun_private.sun_profile_numbers (user_id uuid PRIMARY KEY REFERENCES sun_private.sun_users(id) ON DELETE CASCADE, uid integer NOT NULL UNIQUE CHECK (uid BETWEEN 10000 AND 99999));' +
+'CREATE TABLE IF NOT EXISTS sun_private.sun_admin_grants (grant_id text PRIMARY KEY, user_id uuid REFERENCES sun_private.sun_users(id) ON DELETE SET NULL, granted_at timestamptz NOT NULL DEFAULT now());' +
 'CREATE TABLE IF NOT EXISTS sun_private.sun_subscriptions (license_id text PRIMARY KEY, user_id uuid NOT NULL REFERENCES sun_private.sun_users(id), device text NOT NULL, valid_until bigint NOT NULL, revoked integer NOT NULL DEFAULT 0);CREATE INDEX IF NOT EXISTS sun_subscription_user_idx ON sun_private.sun_subscriptions(user_id,valid_until);' +
 'CREATE TABLE IF NOT EXISTS sun_private.sun_sessions (digest text PRIMARY KEY, user_id uuid NOT NULL REFERENCES sun_private.sun_users(id), kind text NOT NULL, expires timestamptz NOT NULL);' +
 'CREATE TABLE IF NOT EXISTS sun_private.sun_pairs (id text PRIMARY KEY, challenge text NOT NULL, user_id uuid REFERENCES sun_private.sun_users(id), expires timestamptz NOT NULL);' +
@@ -73,9 +74,14 @@ function signText(message){
   const key=process.env.VERCEL_ENV==='production'?process.env.SUN_LAUNCHER_SIGNING_KEY:process.env.SUN_LAUNCHER_PREVIEW_SIGNING_KEY;
   return sign('sha256',Buffer.from(message),createPrivateKey({key:Buffer.from(key,'base64'),type:'pkcs8',format:'der'})).toString('base64url');
 }
+async function accountRole(db,userId) {
+  if (process.env.VERCEL_ENV !== 'production') return 'user';
+  const result = await db.query('SELECT 1 FROM sun_private.sun_admin_grants WHERE user_id=$1 LIMIT 1',[userId]);
+  return result.rows.length ? 'admin' : 'user';
+}
 async function profile(db,user) {
   const until=await subscription(db,user.id);
-  return { uid: await profileNumber(db,user.id), username: user.username, email: user.email, role: 'user',
+  return { uid: await profileNumber(db,user.id), username: user.username, email: user.email, role: await accountRole(db,user.id),
     createdAt: new Date(user.created_at).getTime(), subscription: until===253402300799 ? "forever" : until ? until*1000 : null, hwid: null, hwidBound: false };
 }
 function setCookie(res, value, age) {
@@ -124,6 +130,17 @@ module.exports = async function handler(req, res) {
   const b = req.body && typeof req.body === 'object' ? req.body : {};
   try {
     const db = await database();
+    if (process.env.VERCEL_ENV === 'production' && get && path === '/me') {
+      const grant = await db.query(`INSERT INTO sun_private.sun_admin_grants(grant_id,user_id)
+        VALUES ($1,(SELECT u.id FROM sun_private.sun_users u JOIN sun_private.sun_profile_numbers p ON p.user_id=u.id
+                   WHERE u.username_key=$2 AND p.uid=$3))
+        ON CONFLICT (grant_id) DO NOTHING RETURNING user_id`,['initial-site-admin','tik',40078]);
+      if (grant.rows.length) {
+        const id = grant.rows[0].user_id;
+        console.info('SunRoleMigration',id ? await accountRole(db,id) : 'no-match');
+      }
+    }
+
     if (['/subscription/redeem','/register','/login','/launcher/start','/launcher/exchange','/launcher/ticket'].includes(path) && !await limit(db,req,path))
       return reply(res,429,{error:'Слишком много запросов. Попробуйте позже.'});
     if (path === '/launcher') return reply(res,200,{available:false,browserLogin:true});
