@@ -1,5 +1,4 @@
-<!doctype html><html lang="ru"><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}#profile-launcher:disabled {cursor:not-allowed;opacity:.8;transform:none;box-shadow:none;gap:9px;flex-wrap:wrap}
-#profile-launcher .soon {font-size:12px;line-height:1.5;padding:1px 8px;border:1px solid currentColor;border-radius:999px;font-weight:500}
+<!doctype html><html lang="ru"><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}#profile-launcher {gap:9px;flex-wrap:wrap}
 </style>
 
 <title>Sun Client</title>
@@ -298,7 +297,7 @@ body{min-height:100vh}
         <div class="cta-row">
           <a class="btn btn-sun" href="#pricing">Тарифы <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
           <button type="button" class="btn btn-ghost" id="preview-client"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v14H3zM3 9h18M10 9v10"/></svg> Меню клиента</button>
-          <a class="btn btn-ghost" id="dl-hero" hidden href="/download/launcher">Скачать лаунчер</a>
+          <a class="btn btn-ghost" id="dl-hero" href="https://5mnhmd3abr7qx4qm.public.blob.vercel-storage.com/releases/22617855254c/Sun%20Client.exe?download=1" download="Sun Client.exe">Скачать лаунчер</a>
         </div>
       </div>
       <button id="time-toggle" type="button" aria-label="Ночной режим" aria-pressed="false">
@@ -475,10 +474,10 @@ body{min-height:100vh}
         <p class="sub small">Вставьте ключ Sun Client, чтобы активировать подписку на текущем аккаунте.</p>
         <label for="sub-code">Лицензия</label>
         <input type="password" id="sub-code" autocomplete="off" maxlength="1024" placeholder="SUN-… или SUN1.…">
-        <button type="button" class="btn btn-ghost" id="profile-launcher" disabled title="Скачивание пока недоступно">
+        <a class="btn btn-ghost" id="profile-launcher" href="https://5mnhmd3abr7qx4qm.public.blob.vercel-storage.com/releases/22617855254c/Sun%20Client.exe?download=1" download="Sun Client.exe" title="Sun Client 1.0 для Windows x64 · 181 МБ">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
-          Скачать лаунчер <span class="soon">Скоро</span>
-        </button>
+          Скачать лаунчер
+        </a>
         <button type="submit" class="btn btn-sun" id="sub-activate">Активировать подписку</button>
         <p class="msg" role="status" id="sub-msg"></p>
       </form>
@@ -1062,11 +1061,6 @@ async function loadKeys() {
 function loadAdmin() { loadApps(); loadKeys(); loadVids(); }
 
 /* ---------- лаунчер ---------- */
-async function checkLauncher() {
-  let ok = false;
-  try { ok = (await api('/api/launcher')).available; } catch { /* оставим выключенным */ }
-  $('dl-hero').hidden = !ok;
-}
 $('preview-client').onclick = () => {
   $('interface').scrollIntoView({block:'start'});
   $('gui-title').focus({preventScroll:true});
@@ -1089,7 +1083,7 @@ for(let i=0;i<33;i++) {
 }
 
 /* ---------- старт ---------- */
-(async () => { await loadMe(); route(); checkLauncher(); })();
+(async () => { await loadMe(); route(); })();
 
 </script>
 
