@@ -14,6 +14,10 @@ const schema = 'CREATE SCHEMA IF NOT EXISTS sun_private;' +
 'CREATE TABLE IF NOT EXISTS sun_private.sun_profile_numbers (user_id uuid PRIMARY KEY REFERENCES sun_private.sun_users(id) ON DELETE CASCADE, uid integer NOT NULL UNIQUE CHECK (uid BETWEEN 10000 AND 99999));' +
 'CREATE TABLE IF NOT EXISTS sun_private.sun_admin_grants (grant_id text PRIMARY KEY, user_id uuid REFERENCES sun_private.sun_users(id) ON DELETE SET NULL, granted_at timestamptz NOT NULL DEFAULT now());' +
 'CREATE TABLE IF NOT EXISTS sun_private.sun_subscriptions (license_id text PRIMARY KEY, user_id uuid NOT NULL REFERENCES sun_private.sun_users(id), device text NOT NULL, valid_until bigint NOT NULL, revoked integer NOT NULL DEFAULT 0);CREATE INDEX IF NOT EXISTS sun_subscription_user_idx ON sun_private.sun_subscriptions(user_id,valid_until);' +
+'CREATE TABLE IF NOT EXISTS sun_private.sun_keys (code text PRIMARY KEY, days integer NOT NULL, created_by uuid NOT NULL REFERENCES sun_private.sun_users(id),created_at bigint NOT NULL,used_by uuid REFERENCES sun_private.sun_users(id));' +
+'CREATE TABLE IF NOT EXISTS sun_private.sun_applications (id uuid PRIMARY KEY,user_id uuid NOT NULL REFERENCES sun_private.sun_users(id),description text NOT NULL,channel text NOT NULL,telegram text NOT NULL,promo text NOT NULL,status text NOT NULL,created_at bigint NOT NULL);' +
+"CREATE UNIQUE INDEX IF NOT EXISTS sun_open_application ON sun_private.sun_applications(user_id) WHERE status IN ('pending','accepted');" +
+'CREATE TABLE IF NOT EXISTS sun_private.sun_videos (id uuid PRIMARY KEY,user_id uuid NOT NULL REFERENCES sun_private.sun_users(id),platform text NOT NULL,video_id text NOT NULL,url text NOT NULL,status text NOT NULL,reason text NOT NULL,created_at bigint NOT NULL,UNIQUE(platform,video_id));' +
 'CREATE TABLE IF NOT EXISTS sun_private.sun_sessions (digest text PRIMARY KEY, user_id uuid NOT NULL REFERENCES sun_private.sun_users(id), kind text NOT NULL, expires timestamptz NOT NULL);' +
 'CREATE TABLE IF NOT EXISTS sun_private.sun_pairs (id text PRIMARY KEY, challenge text NOT NULL, user_id uuid REFERENCES sun_private.sun_users(id), expires timestamptz NOT NULL);' +
 'CREATE TABLE IF NOT EXISTS sun_private.sun_rate (bucket text PRIMARY KEY, attempts integer NOT NULL, expires timestamptz NOT NULL);';
@@ -74,6 +78,118 @@ function signText(message){
   const key=process.env.VERCEL_ENV==='production'?process.env.SUN_LAUNCHER_SIGNING_KEY:process.env.SUN_LAUNCHER_PREVIEW_SIGNING_KEY;
   return sign('sha256',Buffer.from(message),createPrivateKey({key:Buffer.from(key,'base64'),type:'pkcs8',format:'der'})).toString('base64url');
 }
+const panelReads=['/admin/keys','/admin/videos','/admin/applications','/partner/status','/media/videos'];
+const panelWrites=['/admin/keys','/admin/grant','/admin/hwid-reset','/admin/applications/decide','/admin/videos/decide','/partner','/media/video'];
+const forever=253402300799;
+async function transaction(db,fn) {
+  const client=await db.connect();
+  try {
+    await client.query('BEGIN');
+    const result=await fn(client);
+    await client.query('COMMIT');
+    return result;
+  } catch(e) {
+    await client.query('ROLLBACK');
+    throw e;
+  } finally { client.release(); }
+}
+async function addDays(client,id,days) {
+  await client.query('SELECT id FROM sun_private.sun_users WHERE id=$1 FOR UPDATE',[id]);
+  const current=(await client.query('SELECT device,valid_until FROM sun_private.sun_subscriptions WHERE user_id=$1 AND revoked=0 AND valid_until>$2 ORDER BY valid_until DESC LIMIT 1',[id,epoch()])).rows[0];
+  const end=days===0 ? forever : Math.min(forever,Math.max(epoch(),Number(current?.valid_until||0))+days*86400);
+  if(!current || end>Number(current.valid_until))
+    await client.query('INSERT INTO sun_private.sun_subscriptions(license_id,user_id,device,valid_until) VALUES($1,$2,$3,$4)',[randomUUID(),id,current?.device||'',end]);
+}
+async function redeemKey(db,user,code) {
+  return transaction(db,async tx=>{
+    const key=(await tx.query('SELECT days,used_by FROM sun_private.sun_keys WHERE code=$1 FOR UPDATE',[code])).rows[0];
+    if(!key || key.used_by) return false;
+    await addDays(tx,user.id,key.days);
+    await tx.query('UPDATE sun_private.sun_keys SET used_by=$1 WHERE code=$2',[user.id,code]);
+    return true;
+  });
+}
+async function partnerStatus(db,id){
+  return (await db.query('SELECT status FROM sun_private.sun_applications WHERE user_id=$1 ORDER BY created_at DESC,status ASC LIMIT 1',[id])).rows[0]?.status||null;
+}
+function link(value){
+  try {
+    const u=new URL(value);
+    if(u.protocol==='https:' && !u.username && !u.password && !u.port && u.href.length<=300)return u;
+  } catch {}
+}
+function parseVideo(url){
+  const u=link(url);
+  if(!u)return;
+  const host=u.hostname.replace(/^(www|m)\./,'');
+  const parts=u.pathname.split('/');
+  if(host==='youtube.com'||host==='youtu.be'){
+    const id=host==='youtu.be'?parts[1]:parts[1]==='watch'?u.searchParams.get('v'):['shorts','live','embed'].includes(parts[1])?parts[2]:null;
+    if(id && /^[a-zA-Z0-9_-]{11}$/.test(id))return ['youtube',id,'https://www.youtube.com/watch?v='+id];
+  }
+  if(host==='tiktok.com' && /^\/@[\w.]+\/video\/\d{10,25}\/?$/.test(u.pathname))return ['tiktok',parts[3],'https://www.tiktok.com'+u.pathname];
+}
+async function panel(db,req,res,path,b,get){
+  const user=await sessionUser(db,readCookie(req),'web');
+  const error=(status,message)=>reply(res,status,{error:message});
+  const ok=(body={ok:true})=>reply(res,200,body);
+  if(!user)return error(401,'Войдите в аккаунт.');
+  const admin=await accountRole(db,user.id)==='admin';
+  if(path.startsWith('/admin/')&&!admin)return error(403,'Доступ только для администратора.');
+  if(process.env.VERCEL_ENV!=='production')return error(503,'Раздел доступен на основном сайте.');
+  const field=(k,n)=>typeof b[k]==='string' && b[k].trim().length<=n?b[k].trim():'';
+  const rows=async(q,args=[])=>(await db.query(q,args)).rows;
+  if(path==='/admin/keys'){
+    if(get)return ok({keys:await rows('SELECT k.code AS key,k.days,k.created_at,u.username AS used_by FROM sun_private.sun_keys k LEFT JOIN sun_private.sun_users u ON k.used_by=u.id ORDER BY k.created_at DESC')});
+    if(![3,7,30,365,0].includes(b.days))return error(400,'Неверный срок.');
+    const key='SUN-'+randomBytes(16).toString('hex').toUpperCase().match(/.{8}/g).join('-');
+    await db.query('INSERT INTO sun_private.sun_keys(code,days,created_by,created_at) VALUES($1,$2,$3,$4)',[key,b.days,user.id,Date.now()]);
+    return ok({key,days:b.days});
+  }
+  if(path==='/admin/grant'||path==='/admin/hwid-reset'){
+    const target=(await rows('SELECT id,username FROM sun_private.sun_users WHERE username_key=$1',[field('username',20).toLowerCase()]))[0];
+    if(!target)return error(404,'Пользователь не найден.');
+    if(path==='/admin/grant'){
+      if(!Number.isInteger(b.days)||b.days<1||b.days>3650)return error(400,'Введите от 1 до 3650 дней.');
+      await transaction(db,tx=>addDays(tx,target.id,b.days));
+    }else{
+      await transaction(db,async tx=>{
+        await tx.query('SELECT id FROM sun_private.sun_users WHERE id=$1 FOR UPDATE',[target.id]);
+        await tx.query("UPDATE sun_private.sun_subscriptions SET device='' WHERE user_id=$1 AND revoked=0",[target.id]);
+        await tx.query("DELETE FROM sun_private.sun_sessions WHERE user_id=$1 AND kind IN ('desktop','play')",[target.id]);
+        await tx.query('DELETE FROM sun_private.sun_pairs WHERE user_id=$1',[target.id]);
+      });
+    }
+    return ok({username:target.username});
+  }
+  if(path==='/partner/status')return ok({status:await partnerStatus(db,user.id)});
+  if(path==='/partner'){
+    const channel=link(field('channel',300)),desc=field('description',1000),tg=field('telegram',64),promo=field('promo',32);
+    if(!channel||!desc||!tg||!promo)return error(400,'Заполните все поля и укажите HTTPS-ссылку на канал.');
+    const result=await rows("INSERT INTO sun_private.sun_applications(id,user_id,description,channel,telegram,promo,status,created_at) VALUES($1,$2,$3,$4,$5,$6,'pending',$7) ON CONFLICT DO NOTHING RETURNING id",[randomUUID(),user.id,desc,channel.href,tg,promo,Date.now()]);
+    return result.length?ok():error(409,'Заявка уже отправлена или принята.');
+  }
+  if(path==='/admin/applications')return ok({applications:await rows('SELECT a.id,a.description,a.telegram,a.channel,a.promo,a.status,a.created_at,u.username,p.uid FROM sun_private.sun_applications a JOIN sun_private.sun_users u ON a.user_id=u.id JOIN sun_private.sun_profile_numbers p ON p.user_id=u.id ORDER BY a.created_at DESC')});
+  if(path.endsWith('/decide')){
+    const app=path==='/admin/applications/decide';
+    if(!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(field('id',36))||![app?'accept':'approve','reject'].includes(b.action))return error(400,'Неверное действие.');
+    const reject=b.action==='reject';
+    const result=app?await rows("UPDATE sun_private.sun_applications SET status=$1 WHERE id=$2 AND status='pending' RETURNING id",[reject?'rejected':'accepted',b.id])
+      :await rows("UPDATE sun_private.sun_videos SET status=$1,reason=$2 WHERE id=$3 AND status<>'approved' RETURNING id",[reject?'rejected':'approved',reject?'Отклонено администратором':'Принято администратором',b.id]);
+    return result.length?ok():error(409,'Запись недоступна или уже обработана.');
+  }
+  if(!admin && await partnerStatus(db,user.id)!=='accepted')return error(403,'Нужна роль «Медиа».');
+  if(path==='/media/video'){
+    const video=parseVideo(field('url',300));
+    if(!video)return error(400,'Укажите полную ссылку на видео TikTok или YouTube.');
+    const reason='Ролик отправлен на проверку администратору.';
+    const result=await rows("INSERT INTO sun_private.sun_videos(id,user_id,platform,video_id,url,status,reason,created_at) VALUES($1,$2,$3,$4,$5,'review',$6,$7) ON CONFLICT DO NOTHING RETURNING id",[randomUUID(),user.id,...video,reason,Date.now()]);
+    return result.length?ok({status:'review',reason}):error(409,'Этот ролик уже отправлен.');
+  }
+  const all=path==='/admin/videos';
+  const videos=await rows('SELECT v.id,v.platform,v.url,v.reason,v.status,v.created_at,u.username FROM sun_private.sun_videos v JOIN sun_private.sun_users u ON u.id=v.user_id '+(all?'':'WHERE v.user_id=$1 ')+'ORDER BY v.created_at DESC',all?[]:[user.id]);
+  return ok({videos,domain:'sun-client-xi.vercel.app'});
+}
 async function accountRole(db,userId) {
   if (process.env.VERCEL_ENV !== 'production') return 'user';
   const result = await db.query('SELECT 1 FROM sun_private.sun_admin_grants WHERE user_id=$1 LIMIT 1',[userId]);
@@ -81,7 +197,9 @@ async function accountRole(db,userId) {
 }
 async function profile(db,user) {
   const until=await subscription(db,user.id);
-  return { uid: await profileNumber(db,user.id), username: user.username, email: user.email, role: await accountRole(db,user.id),
+  const isMedia=process.env.VERCEL_ENV==='production' && await partnerStatus(db,user.id)==='accepted';
+  const role=await accountRole(db,user.id);
+  return { uid: await profileNumber(db,user.id), username: user.username, email: user.email, isMedia,role:role==='admin'?'admin':isMedia?'media':'user',
     createdAt: new Date(user.created_at).getTime(), subscription: until===253402300799 ? "forever" : until ? until*1000 : null, hwid: null, hwidBound: false };
 }
 function setCookie(res, value, age) {
@@ -114,9 +232,9 @@ module.exports = async function handler(req, res) {
   res.setHeader('Cache-Control','no-store');
   const path = new URL(req.url, 'http://localhost').searchParams.get('action');
   const get = req.method === 'GET';
-  const websiteWrites = ['/subscription/redeem','/register','/login','/logout','/launcher/approve','/launcher/ticket'];
+  const websiteWrites = [...panelWrites,'/subscription/redeem','/register','/login','/logout','/launcher/approve','/launcher/ticket'];
   const publicPosts = ['/launcher/play','/launcher/logout','/launcher/start','/launcher/exchange'];
-  if (get ? !['/me','/launcher','/launcher/session'].includes(path) : req.method !== 'POST' || !websiteWrites.concat(publicPosts).includes(path)) {
+  if (get ? ![...panelReads,'/me','/launcher','/launcher/session'].includes(path) : req.method !== 'POST' || !websiteWrites.concat(publicPosts).includes(path)) {
     return reply(res,404,{error:'Этот раздел пока недоступен'});
   }
   if (!get && websiteWrites.includes(path)) {
@@ -130,6 +248,7 @@ module.exports = async function handler(req, res) {
   const b = req.body && typeof req.body === 'object' ? req.body : {};
   try {
     const db = await database();
+    if ((get?panelReads:panelWrites).includes(path)) return await panel(db,req,res,path,b,get);
     if (['/subscription/redeem','/register','/login','/launcher/start','/launcher/exchange','/launcher/ticket'].includes(path) && !await limit(db,req,path))
       return reply(res,429,{error:'Слишком много запросов. Попробуйте позже.'});
     if (path === '/launcher') return reply(res,200,{available:false,browserLogin:true});
@@ -172,6 +291,10 @@ module.exports = async function handler(req, res) {
       const user=await sessionUser(db,readCookie(req),'web');
       if (!user) return reply(res,401,{error:'Войдите в аккаунт заново.'});
       if(b.uid!==await profileNumber(db,user.id))return reply(res,409,{error:'Аккаунт изменился. Обновите страницу.'});
+      if (process.env.VERCEL_ENV==='production' && typeof b.code==='string' && /^SUN(?:-[A-F0-9]{8}){4}$/i.test(b.code)) {
+        if(!await redeemKey(db,user,b.code.toUpperCase()))return reply(res,409,{error:'Ключ не найден или уже использован.'});
+        return reply(res,200,{user:await profile(db,user)});
+      }
       const lic=readLicense(b.code);
       if (!lic) return reply(res,400,{error:'Неверная лицензия Sun Client.'});
       if (lic.end<=epoch()) return reply(res,410,{error:'Срок лицензии истёк.'});
@@ -192,6 +315,16 @@ module.exports = async function handler(req, res) {
       if(!validToken(b.nonce)||typeof b.device!=='string'||!/^[A-F0-9]{64}$/.test(b.device)) return reply(res,400,{error:'Неверный запрос запуска.'});
       const session=(await db.query("SELECT user_id FROM sun_private.sun_sessions WHERE digest=$1 AND kind='play' AND expires>now()",[digest])).rows[0];
       if(!session)return reply(res,401,{error:'Войдите через сайт заново.'});
+      if(process.env.VERCEL_ENV==='production'){
+        const active=await transaction(db,async tx=>{
+          await tx.query('SELECT id FROM sun_private.sun_users WHERE id=$1 FOR UPDATE',[session.user_id]);
+          const stillSignedIn=await tx.query("SELECT 1 FROM sun_private.sun_sessions WHERE user_id=$1 AND digest=$2 AND kind='play' AND expires>now()",[session.user_id,digest]);
+          if(!stillSignedIn.rows.length)return false;
+          await tx.query("UPDATE sun_private.sun_subscriptions SET device=$1 WHERE user_id=$2 AND device='' AND revoked=0 AND valid_until>$3",[b.device,session.user_id,epoch()]);
+          return true;
+        });
+        if(!active)return reply(res,401,{error:'Войдите в лаунчер заново.'});
+      }
       const until=await subscription(db,session.user_id,b.device);
       if(!until){
         if(await subscription(db,session.user_id))return reply(res,403,{reason:'device',error:'Подписка привязана к другому устройству.'});
