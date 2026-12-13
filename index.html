@@ -344,7 +344,7 @@ body{min-height:100vh}
   <div class="wrap page">
     <p class="eyebrow">Тарифы</p>
     <h2>Выберите срок подписки</h2>
-    <p class="sub">Выберите срок и способ оплаты. Для активации лицензии понадобится код устройства из лаунчера.</p>
+    <p class="sub">Выберите срок и способ оплаты. Ключ SUN- активируется в профиле и привязывается к устройству при запуске игры.</p>
     <div class="plans" id="plans"></div>
     <div id="services"></div>
     <div class="support card"><div><h3>Остались вопросы?</h3><p class="sub small">Пишите в Telegram, отвечаем лично.</p></div><a class="btn btn-ghost" href="https://t.me/DeathTik" target="_blank" rel="noopener noreferrer">Написать @DeathTik</a></div>
@@ -364,7 +364,7 @@ body{min-height:100vh}
     </div>
 
     <div id="pt-app">
-      <p class="sub small">Демо партнёрского раздела. Заявки остаются только в этой вкладке.</p><div id="partner-gate"></div>
+      <p class="sub small">Заявку проверит администратор. Статус появится здесь.</p><div id="partner-gate"></div>
       <form id="partner-form" class="card form" novalidate>
       <label for="p-desc">Описание</label>
       <textarea id="p-desc" rows="4" maxlength="1000" placeholder="Расскажите о себе и о том, что снимаете"></textarea>
@@ -472,7 +472,7 @@ body{min-height:100vh}
         <p id="sub-state" role="status"></p>
         <p class="sub small">Вставьте ключ Sun Client или выберите файл лицензии .sun. Ключ привяжется к текущему аккаунту и останется привязанным к вашему устройству.</p>
         <label for="sub-code">Лицензия</label>
-        <input type="password" id="sub-code" autocomplete="off" maxlength="1024" placeholder="SUN1.…">
+        <input type="password" id="sub-code" autocomplete="off" maxlength="1024" placeholder="SUN-… или SUN1.…">
         <input type="file" id="sub-file" accept=".sun" aria-label="Файл лицензии">
         <button type="submit" class="btn btn-sun" id="sub-activate">Активировать подписку</button>
         <p class="msg" role="status" id="sub-msg"></p>
@@ -492,7 +492,7 @@ body{min-height:100vh}
         <h3>Создать ключ</h3>
         <label for="a-days">Срок действия</label>
         <select id="a-days">
-          <option value="3">3 дня</option>
+          <option value="3">3 дня</option><option value="7">7 дней</option>
           <option value="30">30 дней</option>
           <option value="365">1 год</option>
           <option value="0">Навсегда</option>
@@ -561,83 +561,7 @@ body{min-height:100vh}
 <footer class="foot"><div class="wrap foot-in"><span>© Sun Client</span><a href="https://t.me/DeathTik" target="_blank" rel="noopener noreferrer">Связь в Telegram: @DeathTik</a></div></footer>
 <div class="toast" id="toast" role="status"></div>
 
-<script>
-/* Локальные примеры для партнёрского раздела. Учётные данные сюда не передаются. */
-(function () {
-  const DAY = 86400000, now = () => Date.now();
-  const db = { users: [], keys: [], apps: [], videos: [], me: null, uid: 1000 };
-  const rnd = (n) => Array.from({ length: n }, () => '0123456789ABCDEF'[Math.floor(Math.random() * 16)]).join('');
-  const subActive = (u) => u.sub === -1 || u.sub > now();
-  const roleOf = (u) => u.admin ? 'admin' : u.media ? 'media' : subActive(u) ? 'subscriber' : 'user';
-  const pub = (u) => ({ uid: u.uid, username: u.username, email: u.email, role: roleOf(u), isMedia: !!u.media,
-    subscription: subActive(u) ? (u.sub === -1 ? 'forever' : u.sub) : null, hwid: u.hwid ? u.hwid.slice(0, 6) + '…' + u.hwid.slice(-4) : null,
-    hwidBound: !!u.hwid, createdAt: u.created });
-  const ext = (u, d) => u.sub === -1 || d === 0 ? -1 : Math.max(now(), u.sub) + d * DAY;
-  class E extends Error { constructor(s, m) { super(m); this.s = s; } }
-  const need = () => { if (!db.me) throw new E(401, 'Войдите в аккаунт'); return db.me; };
-  const admin = () => { const u = need(); if (!u.admin) throw new E(403, 'Нет доступа'); return u; };
-  const s = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
-  function video(url) {
-    let u; try { u = new URL(url); } catch { return null; }
-    const h = u.hostname.replace(/^www\./, '');
-    if (h === 'youtu.be' || h.endsWith('youtube.com')) { const id = u.searchParams.get('v') || u.pathname.split('/').filter(Boolean).pop(); return id && id.length >= 6 ? { p: 'youtube', id, url } : null; }
-    if (h.endsWith('tiktok.com')) { const m = u.pathname.match(/\/video\/(\d+)/); return m ? { p: 'tiktok', id: m[1], url } : null; }
-    return null;
-  }
-  const routes = {
-    'POST /api/partner': (b) => {
-      const u = need();
-      if (!s(b.description, 1000) || !s(b.channel, 300) || !s(b.telegram, 64) || !s(b.promo, 32)) throw new E(400, 'Заполните все поля');
-      if (!/^https?:\/\//i.test(b.channel)) throw new E(400, 'Ссылка на канал должна начинаться с https://');
-      if (u.media) throw new E(409, 'Вы уже медиа-партнёр');
-      if (db.apps.some((a) => a.u === u && a.status === 'pending')) throw new E(409, 'Ваша заявка уже на рассмотрении');
-      db.apps.push({ id: db.apps.length + 1, u, description: s(b.description, 1000), channel: s(b.channel, 300), telegram: s(b.telegram, 64), promo: s(b.promo, 32), status: 'pending', created_at: now() });
-      return { ok: true };
-    },
-    'GET /api/partner/status': () => { const u = need(); const a = [...db.apps].reverse().find((x) => x.u === u); return { status: u.media ? 'accepted' : a ? a.status : null }; },
-    'GET /api/media/videos': () => { const u = need(); return { videos: db.videos.filter((v) => v.u === u).reverse(), domain: 'sunclient.example' }; },
-    'POST /api/media/video': (b) => {
-      const u = need(); if (!u.media && !u.admin) throw new E(403, 'Раздел доступен только роли «Медиа»');
-      const p = video(s(b.url, 300)); if (!p) throw new E(400, 'Вставьте ссылку на видео TikTok или YouTube');
-      if (db.videos.some((v) => v.id === p.id && v.p === p.p && (v.u !== u || v.status === 'approved'))) throw new E(409, 'Это видео уже отправлено');
-      // ДЕМО: настоящий сервер читает описание и просмотры видео. Здесь результат зависит от последнего символа ссылки.
-      const ok = /[02468a-m]$/i.test(p.id);
-      const v = { id: db.videos.length + 1, u, username: u.username, platform: p.p, video_id: p.id, id_: p.id, url: p.url, views: ok ? (p.p === 'tiktok' ? 1500 : 350) : 120, status: ok ? 'approved' : 'rejected',
-        reason: ok ? '' : 'мало просмотров: 120 из ' + (p.p === 'tiktok' ? 1000 : 300), created_at: now() };
-      v.id = p.id; db.videos = db.videos.filter((x) => !(x.id === p.id && x.u === u)); db.videos.push(v);
-      return { status: v.status, views: v.views, reason: v.reason };
-    },
-    'GET /api/admin/videos': () => { admin(); return { videos: [...db.videos].reverse().map((v, i) => ({ ...v, id: v.id })) }; },
-    'POST /api/admin/videos/decide': (b) => { admin(); const v = db.videos.find((x) => x.id === b.id); if (!v) throw new E(404, 'Ролик не найден'); v.status = b.action === 'approve' ? 'approved' : 'rejected'; v.reason = b.action === 'approve' ? 'Принято администратором' : 'Отклонено администратором'; return { ok: true }; },
-    'POST /api/admin/keys': (b) => {
-      admin(); if (![3, 7, 30, 365, 0].includes(Number(b.days))) throw new E(400, 'Неверный срок');
-      const key = `SUN-${rnd(8)}-${rnd(8)}-${rnd(8)}`; db.keys.push({ key, days: Number(b.days), created_at: now(), usedBy: null }); return { key, days: Number(b.days) };
-    },
-    'GET /api/admin/keys': () => { admin(); return { keys: [...db.keys].reverse().map((k) => ({ key: k.key, days: k.days, created_at: k.created_at, used_by: k.usedBy })) }; },
-    'POST /api/admin/grant': (b) => {
-      admin(); const u = db.users.find((x) => x.username.toLowerCase() === s(b.username, 20).toLowerCase()); const d = Math.floor(Number(b.days));
-      if (!u) throw new E(404, 'Пользователь не найден'); if (!(d >= 1 && d <= 3650)) throw new E(400, 'Количество дней: от 1 до 3650');
-      u.sub = ext(u, d); return { ok: true, username: u.username };
-    },
-    'POST /api/admin/hwid-reset': (b) => { admin(); const u = db.users.find((x) => x.username.toLowerCase() === s(b.username, 20).toLowerCase()); if (!u) throw new E(404, 'Пользователь не найден'); u.hwid = null; return { ok: true, username: u.username }; },
-    'GET /api/admin/applications': () => { admin(); return { applications: [...db.apps].reverse().map((a) => ({ ...a, username: a.u.username, uid: a.u.uid })) }; },
-    'POST /api/admin/applications/decide': (b) => {
-      admin(); const a = db.apps.find((x) => x.id === b.id); if (!a) throw new E(404, 'Заявка не найдена'); if (a.status !== 'pending') throw new E(409, 'Заявка уже обработана');
-      a.status = b.action === 'accept' ? 'accepted' : 'rejected'; if (b.action === 'accept') a.u.media = true; return { ok: true };
-    },
-  };
-  window.partnerDemo = async (path, opt = {}) => {
-    if (!me) db.me = null;
-    else if (db.me?.uid !== me.uid) db.me = {uid:me.uid,username:me.username,media:!!me.isMedia,admin:false};
-    const key = `${(opt.method || 'GET').toUpperCase()} ${String(path).split('?')[0]}`;
-    const h = routes[key]; let status = 200, data;
-    try { if (!h) throw new E(404, 'Не найдено'); data = h(opt.body ? JSON.parse(opt.body) : {}); }
-    catch (e) { status = e.s || 500; data = { error: e.s ? e.message : 'Ошибка' }; }
-    return new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } });
-  };
-})();
 
-</script>
 <script>
 'use strict';
 const TG_USER = 'DeathTik';
@@ -670,9 +594,7 @@ async function api(path, body) {
   const opt = body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
   let r;
   try {
-    if (/^\/api\/(me|login|register|logout|subscription\/redeem|launcher|launcher\/ticket)$/.test(path)) {
       r = await fetch('/api/auth?action=' + encodeURIComponent(path.slice(4)), {...opt, credentials:'same-origin', cache:'no-store'});
-    } else r = await window.partnerDemo(path,opt);
   } catch { throw new Error('Нет связи с сервером'); }
   const data = await r.json().catch(() => ({}));
   if (!r.ok) {
@@ -684,7 +606,7 @@ async function api(path, body) {
 function say(node, text, kind) { node.textContent = text || ''; node.className = 'msg' + (kind ? ' ' + kind : ''); }
 let toastT;
 function toast(t) { const n = $('toast'); n.textContent = t; n.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => n.classList.remove('show'), 2600); }
-const fmtDate = (ms) => new Date(ms).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' });
+const fmtDate = (ms) => new Date(Number(ms)).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' });
 function busy(btn, on) { btn.disabled = on; btn.style.opacity = on ? .6 : ''; }
 async function copy(text) {
   try { await navigator.clipboard.writeText(text); toast('Скопировано'); }
@@ -871,6 +793,11 @@ $('burger').addEventListener('click', () => {
 function applyUser(u) {
   $('sub-form').reset();say($('sub-msg'),'');
   clearDesktop();
+  if (!u || u.role !== 'admin') {
+    for (const id of ['new-key','apps','vids','keys','g-msg','a-msg']) $(id).textContent='';
+    $('keybox').hidden=true;
+    $('grant-form').reset();
+  }
   me = u;
   $('nav-admin').hidden = !(u && u.role === 'admin');
   $('nav-profile').textContent = u ? u.username : 'Войти';
@@ -972,7 +899,7 @@ $('sub-form').onsubmit = async e => {
     if (file && file.size>1024) throw new Error('Нужен файл лицензии .sun.');
     if (file && $('sub-code').value.trim()) throw new Error('Выберите файл или вставьте ключ в поле.');
     const code=(file?await file.text():$('sub-code').value).trim();
-    if (!/^SUN1\.[A-F0-9]{64}\.\d{10,12}\.[A-Za-z0-9+/]{512}$/.test(code))throw new Error('Нужна лицензия SUN1. Код входа в лаунчер здесь не подходит.');
+    if (!/^SUN(?:-[A-F0-9]{8}){4}$/i.test(code) && !/^SUN1\.[A-F0-9]{64}\.\d{10,12}\.[A-Za-z0-9+/]{512}$/.test(code))throw new Error('Нужен ключ SUN- или лицензия SUN1. Код входа в лаунчер здесь не подходит.');
     const reply=await api('/api/subscription/redeem',{code,uid:user.uid});
     if (user!==me) return;
     applyUser(reply.user);renderProfile();say(msg,'Подписка активна. Нажмите «Играть» в лаунчере.','ok');
@@ -1029,7 +956,7 @@ function videoRow(v, extra) {
   return el('div', { class: 'row' },
     el('div', {},
       el('p', {}, extra ? el('b', {}, v.username + ' · ') : '', el('span', { class: 'pill ' + (v.status === 'approved' ? 'accepted' : v.status === 'rejected' ? 'rejected' : 'review') }, VSTATUS[v.status] || v.status),
-        ` ${v.platform === 'tiktok' ? 'TikTok' : 'YouTube'} · просмотры: ${v.views ?? 'не удалось прочитать'}`),
+        ` ${v.platform === 'tiktok' ? 'TikTok' : 'YouTube'}`),
       el('p', {}, el('a', { href: v.url, target: '_blank', rel: 'noopener noreferrer' }, v.url)),
       v.reason ? el('p', {}, v.reason[0].toUpperCase() + v.reason.slice(1)) : '',
       el('p', {}, fmtDate(v.created_at))),
@@ -1045,7 +972,7 @@ async function loadMyVideos() {
   } catch (err) { box.append(el('div', { class: 'empty' }, err.message)); }
 }
 $('v-send').addEventListener('click', async (e) => {
-  const m = $('v-msg'), btn = e.currentTarget; say(m, 'Проверяем ролик…'); busy(btn, true);
+  const m = $('v-msg'), btn = e.currentTarget; say(m, 'Отправляем ролик…'); busy(btn, true);
   try {
     const r = await api('/api/media/video', { url: $('v-url').value });
     if (r.status === 'approved') say(m, `Ролик засчитан. Просмотров: ${r.views}.`, 'ok');
@@ -1082,13 +1009,14 @@ $('gen-key').addEventListener('click', async (e) => {
 $('copy-key').addEventListener('click', () => copy($('new-key').textContent));
 $('grant-form').addEventListener('submit', async (e) => {
   e.preventDefault(); const btn = e.submitter, m = $('g-msg'); say(m, ''); busy(btn, true);
-  try { const r = await api('/api/admin/grant', { username: $('g-user').value, days: Number($('g-days').value) }); say(m, `Подписка выдана: ${r.username}`, 'ok'); }
+  try { const r = await api('/api/admin/grant', { username: $('g-user').value, days: Number($('g-days').value) }); say(m, `Подписка выдана: ${r.username}`, 'ok'); if(me?.username===r.username) await loadMe(); }
   catch (err) { say(m, err.message, 'err'); }
   busy(btn, false);
 });
 $('x-btn').addEventListener('click', async (e) => {
   const btn = e.currentTarget; busy(btn, true);
-  try { const r = await api('/api/admin/hwid-reset', { username: $('x-user').value }); toast('HWID сброшен: ' + r.username); }
+  if (!$('x-user').value.trim() || !confirm('Сбросить привязку устройства для '+$('x-user').value.trim()+'? Потребуется новый вход в лаунчер.')) { busy(btn,false); return; }
+  try { const r = await api('/api/admin/hwid-reset', { username: $('x-user').value }); toast('HWID сброшен. '+r.username+' нужно заново войти в лаунчер.'); }
   catch (err) { toast(err.message); }
   busy(btn, false);
 });
