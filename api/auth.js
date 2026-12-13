@@ -232,6 +232,12 @@ module.exports = async function handler(req, res) {
   res.setHeader('Cache-Control','no-store');
   const path = new URL(req.url, 'http://localhost').searchParams.get('action');
   const get = req.method === 'GET';
+  if (path === '/launcher/time' && get) {
+    const nonce = new URL(req.url, 'http://localhost').searchParams.get('nonce');
+    if (!validToken(nonce)) return reply(res,400,{error:'Invalid time request'});
+    res.setHeader('Content-Type','text/plain; charset=utf-8');
+    return res.status(200).send(nonce+'.'+epoch());
+  }
   const websiteWrites = [...panelWrites,'/subscription/redeem','/register','/login','/logout','/launcher/approve','/launcher/ticket'];
   const publicPosts = ['/launcher/play','/launcher/logout','/launcher/start','/launcher/exchange'];
   if (get ? ![...panelReads,'/me','/launcher','/launcher/session'].includes(path) : req.method !== 'POST' || !websiteWrites.concat(publicPosts).includes(path)) {
@@ -331,7 +337,7 @@ module.exports = async function handler(req, res) {
         return reply(res,403,{reason:'subscription',error:'Нет подписки'});
       }
       const body=['SUNPLAY1',b.device,Math.min(until,epoch()+180),b.nonce].join('.');
-      return reply(res,200,{proof:body+'.'+signText(body)});
+      return reply(res,200,{proof:body+'.'+signText(body),serverTime:epoch()});
     }
     if (path === '/launcher/start') {
       if (!validHash(b.challenge)) return reply(res,400,{error:'Неверный запрос лаунчера'});
