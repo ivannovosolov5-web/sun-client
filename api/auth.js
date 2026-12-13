@@ -1,6 +1,6 @@
 const { Pool } = require('pg');
 const { connectTurso } = require('../lib/turso-auth');
-const { createHash, randomBytes, randomInt, scrypt, timingSafeEqual, randomUUID, createPrivateKey, sign } = require('node:crypto');
+const { createHash, randomBytes, randomInt, scrypt, timingSafeEqual, randomUUID, createPrivateKey, createPublicKey, verify, sign } = require('node:crypto');
 const { promisify } = require('node:util');
 const derive = promisify(scrypt);
 const hash = value => createHash('sha256').update(value).digest('hex');
@@ -12,6 +12,7 @@ const passwordOptions = { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 };
 const schema = 'CREATE SCHEMA IF NOT EXISTS sun_private;' +
 'CREATE TABLE IF NOT EXISTS sun_private.sun_users (id uuid PRIMARY KEY, email text UNIQUE NOT NULL, username text NOT NULL, username_key text UNIQUE NOT NULL, salt text NOT NULL, digest text NOT NULL, created_at timestamptz DEFAULT now());' +
 'CREATE TABLE IF NOT EXISTS sun_private.sun_profile_numbers (user_id uuid PRIMARY KEY REFERENCES sun_private.sun_users(id) ON DELETE CASCADE, uid integer NOT NULL UNIQUE CHECK (uid BETWEEN 10000 AND 99999));' +
+'CREATE TABLE IF NOT EXISTS sun_private.sun_subscriptions (license_id text PRIMARY KEY, user_id uuid NOT NULL REFERENCES sun_private.sun_users(id), device text NOT NULL, valid_until bigint NOT NULL, revoked integer NOT NULL DEFAULT 0);CREATE INDEX IF NOT EXISTS sun_subscription_user_idx ON sun_private.sun_subscriptions(user_id,valid_until);' +
 'CREATE TABLE IF NOT EXISTS sun_private.sun_sessions (digest text PRIMARY KEY, user_id uuid NOT NULL REFERENCES sun_private.sun_users(id), kind text NOT NULL, expires timestamptz NOT NULL);' +
 'CREATE TABLE IF NOT EXISTS sun_private.sun_pairs (id text PRIMARY KEY, challenge text NOT NULL, user_id uuid REFERENCES sun_private.sun_users(id), expires timestamptz NOT NULL);' +
 'CREATE TABLE IF NOT EXISTS sun_private.sun_rate (bucket text PRIMARY KEY, attempts integer NOT NULL, expires timestamptz NOT NULL);';
@@ -54,9 +55,28 @@ async function profileNumber(db,id) {
   }
   throw new Error('No available profile numbers');
 }
+const issuer = createPublicKey({format:'jwk',key:{kty:'RSA',e:'AQAB',n:'1MW6flsH7O0F-j6fr0AmqPKv_4KP3ixTQv8vmSdwht9W7gBuR6wdJOi0zSIrx_hxkYnLlRA85nxZfpDAlSnOcBx-ECl3AFvobEf6S9KPBKfJK6wTDtWvY6VYRPdMtj5Vza91yrv4AJdbOcMZWC-k_SnzDNF-J4hqqWVHiJKDWXlGFuaIHsZBFhBPAN95RCGJQTMKwgIpucs_MhO7cRXrEHkdnbZSkBBYPGfhaW7mJBvV1ctrdZu-2hF06yfgj05uqG2QXcnPBwLQVxz1ulS-fX5dC5CERbcnFC3-Lg0EJr0CK2rzYer3cbxOHOuf1KVPKcys-kusLoWgpamv4q5IUPMQPmAv1GNkvA38GUiqrCBjd4S3b5Y3OmSeA-kygAw34NIfXF6rRNTX0xYjQ9XLlPPZJid6IMiEdqmTrc_VgpIV0qCzi_8-5xZ4tPr1_IM_quZcYHTJ4-8I6YYHReFv6p28eucbSdkPjyBCmqKsu4HR7a7VnQEf4dqAhMePEqPF'}});
+const epoch = () => Math.floor(Date.now()/1000);
+function readLicense(value) {
+  const parts = typeof value === 'string' && value.length <= 1024 ? value.trim().split('.') : [];
+  if (parts.length!==4 || parts[0]!=='SUN1' || !/^[A-F0-9]{64}$/.test(parts[1]) ||
+      !/^\d{10,12}$/.test(parts[2]) || !/^[A-Za-z0-9+/]{512}$/.test(parts[3])) return null;
+  const body=parts.slice(0,3).join('.');
+  if (!verify('sha256',Buffer.from(body),issuer,Buffer.from(parts[3],'base64'))) return null;
+  return {id:hash(body), device:parts[1], end:Number(parts[2])};
+}
+async function subscription(db,id,device) {
+  const rows = (await db.query('SELECT valid_until FROM sun_private.sun_subscriptions WHERE user_id=$1 AND revoked=0 AND valid_until>$2'+(device?' AND device=$3':'')+' ORDER BY valid_until DESC LIMIT 1', device?[id,epoch(),device]:[id,epoch()])).rows;
+  return Number(rows[0]?.valid_until || 0);
+}
+function signText(message){
+  const key=process.env.VERCEL_ENV==='production'?process.env.SUN_LAUNCHER_SIGNING_KEY:process.env.SUN_LAUNCHER_PREVIEW_SIGNING_KEY;
+  return sign('sha256',Buffer.from(message),createPrivateKey({key:Buffer.from(key,'base64'),type:'pkcs8',format:'der'})).toString('base64url');
+}
 async function profile(db,user) {
+  const until=await subscription(db,user.id);
   return { uid: await profileNumber(db,user.id), username: user.username, email: user.email, role: 'user',
-    createdAt: new Date(user.created_at).getTime(), subscription: null, hwid: null, hwidBound: false };
+    createdAt: new Date(user.created_at).getTime(), subscription: until===253402300799 ? "forever" : until ? until*1000 : null, hwid: null, hwidBound: false };
 }
 function setCookie(res, value, age) {
   res.setHeader('Set-Cookie', cookieName + '=' + value + '; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=' + age);
@@ -88,8 +108,8 @@ module.exports = async function handler(req, res) {
   res.setHeader('Cache-Control','no-store');
   const path = new URL(req.url, 'http://localhost').searchParams.get('action');
   const get = req.method === 'GET';
-  const websiteWrites = ['/register','/login','/logout','/launcher/approve','/launcher/ticket'];
-  const publicPosts = ['/launcher/start','/launcher/exchange'];
+  const websiteWrites = ['/subscription/redeem','/register','/login','/logout','/launcher/approve','/launcher/ticket'];
+  const publicPosts = ['/launcher/play','/launcher/logout','/launcher/start','/launcher/exchange'];
   if (get ? !['/me','/launcher','/launcher/session'].includes(path) : req.method !== 'POST' || !websiteWrites.concat(publicPosts).includes(path)) {
     return reply(res,404,{error:'Этот раздел пока недоступен'});
   }
@@ -104,7 +124,7 @@ module.exports = async function handler(req, res) {
   const b = req.body && typeof req.body === 'object' ? req.body : {};
   try {
     const db = await database();
-    if (['/register','/login','/launcher/start','/launcher/exchange','/launcher/ticket'].includes(path) && !await limit(db,req,path))
+    if (['/subscription/redeem','/register','/login','/launcher/start','/launcher/exchange','/launcher/ticket'].includes(path) && !await limit(db,req,path))
       return reply(res,429,{error:'Слишком много запросов. Попробуйте позже.'});
     if (path === '/launcher') return reply(res,200,{available:false,browserLogin:true});
     if (path === '/me') {
@@ -142,6 +162,38 @@ module.exports = async function handler(req, res) {
       setCookie(res,await createSession(db,user.id,'web'),43200);
       return reply(res,200,{user:await profile(db,user)});
     }
+    if (path === '/subscription/redeem') {
+      const user=await sessionUser(db,readCookie(req),'web');
+      if (!user) return reply(res,401,{error:'Войдите в аккаунт заново.'});
+      if(b.uid!==await profileNumber(db,user.id))return reply(res,409,{error:'Аккаунт изменился. Обновите страницу.'});
+      const lic=readLicense(b.code);
+      if (!lic) return reply(res,400,{error:'Неверная лицензия Sun Client.'});
+      if (lic.end<=epoch()) return reply(res,410,{error:'Срок лицензии истёк.'});
+      await db.query('INSERT INTO sun_private.sun_subscriptions (license_id,user_id,device,valid_until) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING',[lic.id,user.id,lic.device,lic.end]);
+      const record=(await db.query('SELECT user_id,revoked FROM sun_private.sun_subscriptions WHERE license_id=$1',[lic.id])).rows[0];
+      if(!record || record.user_id!==user.id || Number(record.revoked)!==0) return reply(res,409,{error:'Эта лицензия недоступна для данного аккаунта.'});
+      return reply(res,200,{user:await profile(db,user)});
+    }
+    if(path==='/launcher/play' || path==='/launcher/logout'){
+      const parts=req.headers.authorization?.match(/^Bearer ([\w-]{43})\.([\w-]{43})$/);
+      if(!parts)return reply(res,401,{error:'Войдите через сайт заново.'});
+      const challenge=createHash('sha256').update(parts[1]).digest('base64url');
+      const digest=hash(challenge+'.'+parts[2]);
+      if(path==='/launcher/logout'){
+        await db.query("DELETE FROM sun_private.sun_sessions WHERE digest=$1 AND kind='play'",[digest]);
+        return reply(res,200,{ok:true});
+      }
+      if(!validToken(b.nonce)||typeof b.device!=='string'||!/^[A-F0-9]{64}$/.test(b.device)) return reply(res,400,{error:'Неверный запрос запуска.'});
+      const session=(await db.query("SELECT user_id FROM sun_private.sun_sessions WHERE digest=$1 AND kind='play' AND expires>now()",[digest])).rows[0];
+      if(!session)return reply(res,401,{error:'Войдите через сайт заново.'});
+      const until=await subscription(db,session.user_id,b.device);
+      if(!until){
+        if(await subscription(db,session.user_id))return reply(res,403,{reason:'device',error:'Подписка привязана к другому устройству.'});
+        return reply(res,403,{reason:'subscription',error:'Нет подписки'});
+      }
+      const body=['SUNPLAY1',b.device,Math.min(until,epoch()+180),b.nonce].join('.');
+      return reply(res,200,{proof:body+'.'+signText(body)});
+    }
     if (path === '/launcher/start') {
       if (!validHash(b.challenge)) return reply(res,400,{error:'Неверный запрос лаунчера'});
       const id = token();
@@ -154,7 +206,9 @@ module.exports = async function handler(req, res) {
       if (!validToken(b.state)) return reply(res,400,{error:'Неверный запрос лаунчера'});
       const key = (process.env.VERCEL_ENV === 'production' ? process.env.SUN_LAUNCHER_SIGNING_KEY : process.env.SUN_LAUNCHER_PREVIEW_SIGNING_KEY);
       if (!key) return reply(res,503,{error:'Выдача кодов пока недоступна'});
-      const payload = Buffer.from(JSON.stringify({aud:process.env.VERCEL_ENV === 'production' ? 'sun-client' : 'sun-client-preview',state:b.state,username:user.username,exp:Math.floor(Date.now()/1000)+300})).toString('base64url');
+      const pair=token();
+      await db.query("INSERT INTO sun_private.sun_sessions VALUES ($1,$2,'play',now()+interval '180 days')",[hash(b.state+'.'+pair),user.id]);
+      const payload = Buffer.from(JSON.stringify({pair,aud:process.env.VERCEL_ENV === 'production' ? 'sun-client' : 'sun-client-preview',state:b.state,username:user.username,exp:Math.floor(Date.now()/1000)+300})).toString('base64url');
       const signature = sign('sha256',Buffer.from(payload),createPrivateKey({key:Buffer.from(key,'base64'),type:'pkcs8',format:'der'})).toString('base64url');
       return reply(res,200,{code:payload+'.'+signature});
     }

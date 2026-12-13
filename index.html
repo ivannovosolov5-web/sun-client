@@ -335,7 +335,7 @@ body{min-height:100vh}
     <article><h3>Один аккаунт</h3><p>Войдите на сайте и подтвердите вход в лаунчер с помощью кода.</p></article>
     <article><h3>Память игры</h3><p>Установите лимит памяти Java во вкладке «Память». Лаунчер сохранит выбор.</p></article>
     <article><h3>Своё меню</h3><p>Меняйте фон главного экрана и расположение элементов интерфейса.</p></article>
-    <article><h3>Активация</h3><p>Скопируйте полученную лицензию и нажмите «Активировать» в лаунчере.</p></article>
+    <article><h3>Активация</h3><p>Активируйте лицензию в профиле сайта. Лаунчер проверит подписку при нажатии «Играть».</p></article>
   </div>
 </section>
 
@@ -467,7 +467,16 @@ body{min-height:100vh}
         <div><small>UID</small><b id="me-uid"></b></div>
         <div><small>Почта</small><b id="me-email"></b></div>
       </div>
-      <p class="sub small" style="margin-top:18px">Лицензия проверяется в лаунчере. Для активации скопируйте лицензию и нажмите «Активировать» в приложении.</p>
+      <form class="card form" id="sub-form">
+        <h3>Подписка</h3>
+        <p id="sub-state" role="status"></p>
+        <p class="sub small">Вставьте ключ Sun Client или выберите файл лицензии .sun. Ключ привяжется к текущему аккаунту и останется привязанным к вашему устройству.</p>
+        <label for="sub-code">Лицензия</label>
+        <input type="password" id="sub-code" autocomplete="off" maxlength="1024" placeholder="SUN1.…">
+        <input type="file" id="sub-file" accept=".sun" aria-label="Файл лицензии">
+        <button type="submit" class="btn btn-sun" id="sub-activate">Активировать подписку</button>
+        <p class="msg" role="status" id="sub-msg"></p>
+      </form>
       <button class="btn btn-ghost" id="logout" type="button">Выйти из аккаунта</button>
     </div>
   </div>
@@ -661,7 +670,7 @@ async function api(path, body) {
   const opt = body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
   let r;
   try {
-    if (/^\/api\/(me|login|register|logout|launcher|launcher\/ticket)$/.test(path)) {
+    if (/^\/api\/(me|login|register|logout|subscription\/redeem|launcher|launcher\/ticket)$/.test(path)) {
       r = await fetch('/api/auth?action=' + encodeURIComponent(path.slice(4)), {...opt, credentials:'same-origin', cache:'no-store'});
     } else r = await window.partnerDemo(path,opt);
   } catch { throw new Error('Нет связи с сервером'); }
@@ -793,8 +802,8 @@ function openPay(item) {
   $('pay-title').textContent = `${item.name} · ${item.rub} ₽`;
   $('pay-note').textContent = isReset
     ? 'После оплаты напишите свой юзернейм в Telegram, и мы сбросим HWID в течение дня.'
-    : (me ? `После оплаты мы активируем подписку на юзернейм «${me.username}» или пришлём ключ.`
-          : 'Совет: сначала создайте аккаунт. После оплаты мы активируем подписку на ваш юзернейм или пришлём ключ.');
+    : (me ? `После оплаты активируйте полученный ключ в профиле «${me.username}».`
+          : 'После оплаты войдите в аккаунт и активируйте полученный ключ в профиле.');
   const who = me ? ` Мой юзернейм: ${me.username}, UID: ${me.uid}.` : '';
   const tg = (text) => `https://t.me/${TG_USER}?text=${encodeURIComponent(text + who)}`;
   $('pay-stars').textContent = `Звёздами Telegram · ${item.rub} ₽`;
@@ -860,6 +869,7 @@ $('burger').addEventListener('click', () => {
 
 /* ---------- сессия ---------- */
 function applyUser(u) {
+  $('sub-form').reset();say($('sub-msg'),'');
   clearDesktop();
   me = u;
   $('nav-admin').hidden = !(u && u.role === 'admin');
@@ -877,6 +887,10 @@ function renderProfile() {
   $('me-name').textContent = me.username;
   const r = $('me-role'); r.textContent = ROLE_NAMES[me.role]; r.className = 'role ' + me.role;
   $('me-uid').textContent = me.uid;
+  const sub=me.subscription;
+  $('sub-state').textContent = sub==='forever' ? 'Активна бессрочно' :
+    sub && sub>Date.now() ? 'Активна до '+new Date(sub).toLocaleString('ru-RU') : 'Нет подписки';
+  $('sub-state').style.color = sub && (sub==='forever'||sub>Date.now())?'var(--sun)':'var(--mute)';
   $('me-email').textContent = me.email;
   $('desktop-issue').hidden = !desktopRequest();
   $('desktop-hint').textContent = desktopRequest()
@@ -949,6 +963,22 @@ $('reg-form').addEventListener('submit', async (e) => {
   } catch (err) { say(m, err.message, 'err'); }
   busy(btn, false);
 });
+$('sub-form').onsubmit = async e => {
+  e.preventDefault();
+  const btn=$('sub-activate'), msg=$('sub-msg'), file=$('sub-file').files[0], user=me;
+  if (!user || btn.disabled) return;
+  busy(btn,true);say(msg,'');
+  try {
+    if (file && file.size>1024) throw new Error('Нужен файл лицензии .sun.');
+    if (file && $('sub-code').value.trim()) throw new Error('Выберите файл или вставьте ключ в поле.');
+    const code=(file?await file.text():$('sub-code').value).trim();
+    if (!/^SUN1\.[A-F0-9]{64}\.\d{10,12}\.[A-Za-z0-9+/]{512}$/.test(code))throw new Error('Нужна лицензия SUN1. Код входа в лаунчер здесь не подходит.');
+    const reply=await api('/api/subscription/redeem',{code,uid:user.uid});
+    if (user!==me) return;
+    applyUser(reply.user);renderProfile();say(msg,'Подписка активна. Нажмите «Играть» в лаунчере.','ok');
+  } catch(err) { if(user===me)say(msg,err.message,'err'); }
+  finally {busy(btn,false);}
+};
 $('logout').onclick = async () => {
   try { await api('/api/logout',{}); applyUser(null); if(!desktopRequest()) location.hash='#home'; route(); }
   catch (err) { toast(err.message); }
