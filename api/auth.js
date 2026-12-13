@@ -251,7 +251,7 @@ module.exports = async function handler(req, res) {
     if ((get?panelReads:panelWrites).includes(path)) return await panel(db,req,res,path,b,get);
     if (['/subscription/redeem','/register','/login','/launcher/start','/launcher/exchange','/launcher/ticket'].includes(path) && !await limit(db,req,path))
       return reply(res,429,{error:'Слишком много запросов. Попробуйте позже.'});
-    if (path === '/launcher') return reply(res,200,{available:false,browserLogin:true});
+    if (path === '/launcher') return reply(res,200,{available:true,browserLogin:true,url:'https://5mnhmd3abr7qx4qm.public.blob.vercel-storage.com/releases/22617855254c/Sun%20Client.exe?download=1',filename:'Sun Client.exe',sha256:'22617855254c179cbffaf015ec2a256027cd0d6d492a1aa1095e787a52efe238'});
     if (path === '/me') {
       const user = await sessionUser(db,readCookie(req),'web');
       return reply(res,200,{user:user ? await profile(db,user) : null});
