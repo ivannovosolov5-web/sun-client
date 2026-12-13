@@ -1,7 +1,7 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><link rel="stylesheet" href="/sun-motion.css">
-</head><body>
+<!doctype html><html lang="ru"><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
+
 <title>Sun Client</title>
-<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="theme-color" content="#0d0d1c">
 <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=Unbounded:wght@500;700;900&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
 <style>
 /* Тёмная ночь + солнце. Один акцент: янтарное солнце. */
@@ -260,12 +260,13 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 18px 0 6px; width: 10
 .service-buy .uah { margin: 0 0 8px; font: 500 14px 'JetBrains Mono', ui-monospace, monospace; color: var(--sun); }
 .service-buy .btn { width: 100%; }
 
-.demo-bar{background:#2a1d05;color:#ffd98a;font-size:13px;line-height:1.4;padding:8px max(16px,env(safe-area-inset-left,0px));text-align:center;border-bottom:1px solid #5a3d0a}
 .top{top:env(safe-area-inset-top,0px);padding-top:0}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:60}
 body{min-height:100vh}
 </style>
 
+<link rel="stylesheet" href="/sun-motion.css?v=valley1">
+</head><body>
 <header class="top">
   <div class="wrap top-in">
     <a class="logo" href="#home" aria-label="Sun Client"><i class="logo-sun"></i>SUN<span>CLIENT</span></a>
@@ -285,49 +286,48 @@ body{min-height:100vh}
 <!-- ГЛАВНАЯ -->
 <section class="view" data-view="home">
   <div class="hero">
-    <canvas id="sky" aria-hidden="true"></canvas>
+    <div class="hero-art" aria-hidden="true"></div>
+    <div id="fireflies" aria-hidden="true"></div>
     <div class="wrap hero-in">
       <div class="hero-copy">
-      <p class="eyebrow">Minecraft · клиент для игры</p>
-      <h1>SUN<br><span>CLIENT</span></h1>
-      <p class="lead">Яркий, быстрый и аккуратный клиент. Подписка привязывается к вашему ПК, а ключ активируется в личном кабинете.</p>
-      <div class="cta-row">
-        <a class="btn btn-sun sun-cta" href="#pricing">Купить клиент</a>
-        <a class="btn btn-ghost" id="dl-hero" href="/download/launcher">Скачать лаунчер</a>
+        <p class="eyebrow">Minecraft Java 1.21.11 &nbsp; / &nbsp; Fabric</p>
+        <h1>SUN<br> <span>CLIENT</span></h1>
+        <p class="lead">Настройте интерфейс, выберите модули и запускайте Minecraft из одного окна.</p>
+        <div class="cta-row">
+          <a class="btn btn-sun" href="#pricing">Тарифы <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+          <button type="button" class="btn btn-ghost" id="preview-client"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v14H3zM3 9h18M10 9v10"/></svg> Меню клиента</button>
+          <a class="btn btn-ghost" id="dl-hero" hidden href="/download/launcher">Скачать лаунчер</a>
+        </div>
       </div>
-      </div>
-      <div class="sun-display" aria-hidden="true">
-        <div class="sun-disc"></div>
-        <div class="sun-orbit"></div>
-        <div class="sun-orbit sun-orbit--secondary"></div>
-        <svg class="sun-sparkline" viewBox="0 0 400 400">
-          <path id="solar-particle-path" d="M 44 257 C 22 215 93 152 171 123 C 252 91 344 93 360 128 C 383 170 314 235 234 271 C 154 308 64 298 44 257 Z" fill="none" stroke="#ffd083" stroke-opacity=".36"/>
-          <circle class="solar-particle" cx="44" cy="257" r="4" fill="#fff0ba"/>
-          <circle class="solar-particle" cx="360" cy="128" r="3" fill="#ffd27b"/>
-          <circle class="solar-particle" cx="234" cy="271" r="5" fill="#ffae48"/>
-        </svg>
-      </div>
+      <button id="time-toggle" type="button" aria-label="Ночной режим" aria-pressed="false">
+        <span class="night"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M21 14A9.5 9.5 0 0 1 10 3a9.5 9.5 0 1 0 11 11z"/></svg></span>
+        <span class="day"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0"/></svg></span>
+        <span id="time-name">Ночь</span>
+      </button>
     </div>
   </div>
-
-  <div class="wrap gui-wrap">
+  <div class="wrap gui-wrap" id="interface">
+    <div class="section-head">
+      <div><p class="eyebrow">Демо</p><h2 tabindex="-1" id="gui-title">Меню клиента</h2></div>
+      <p class="sub">Нажимайте на переключатели, чтобы попробовать интерфейс прямо на сайте.</p>
+    </div>
     <div class="gui" aria-label="Пример меню клиента">
-      <div class="gui-bar"><i></i><i></i><i></i><span>sun_client / ClickGUI</span></div>
+      <div class="gui-bar"><i></i><i></i><i></i><span>Sun Client &nbsp; / &nbsp; ClickGUI</span></div>
       <div class="gui-cols">
         <div class="gui-col" data-cat="Combat"></div>
         <div class="gui-col" data-cat="Movement"></div>
         <div class="gui-col" data-cat="Render"></div>
         <div class="gui-col" data-cat="Player"></div>
       </div>
-      <p class="gui-hint">Нажимайте на модули. Так выглядит меню клиента.</p>
+      <p class="gui-hint">Изменения в демо не влияют на настройки игры.</p>
     </div>
   </div>
 
   <div class="wrap feats">
-    <article><h3>Привязка к ПК</h3><p>HWID защищает вашу подписку. Сменили компьютер, сбросьте привязку в профиле.</p></article>
-    <article><h3>Ключи и сроки</h3><p>3 дня, 30 дней или навсегда. Активируйте ключ в профиле, подписка включится сразу.</p></article>
-    <article><h3>UID аккаунта</h3><p>Каждому игроку выдаётся свой номер. По нему и по юзернейму проще обращаться в поддержку.</p></article>
-    <article><h3>Для блогеров</h3><p>Свой промокод и роль «Медиа» после одобрения заявки.</p></article>
+    <article><h3>Один аккаунт</h3><p>Войдите на сайте и подтвердите вход в лаунчер с помощью кода.</p></article>
+    <article><h3>Память игры</h3><p>Установите лимит памяти Java во вкладке «Память». Лаунчер сохранит выбор.</p></article>
+    <article><h3>Своё меню</h3><p>Меняйте фон главного экрана и расположение элементов интерфейса.</p></article>
+    <article><h3>Активация</h3><p>Скопируйте полученную лицензию и нажмите «Активировать» в лаунчере.</p></article>
   </div>
 </section>
 
@@ -336,7 +336,7 @@ body{min-height:100vh}
   <div class="wrap page">
     <p class="eyebrow">Тарифы</p>
     <h2>Выберите срок подписки</h2>
-    <p class="sub">Цены в рублях. Для оплаты картой Украины цены в гривнах указаны на каждом тарифе. Выберите способ, и мы выдадим ключ или активируем подписку на ваш юзернейм.</p>
+    <p class="sub">Выберите срок и способ оплаты. Для активации лицензии понадобится код устройства из лаунчера.</p>
     <div class="plans" id="plans"></div>
     <div id="services"></div>
     <div class="support card"><div><h3>Остались вопросы?</h3><p class="sub small">Пишите в Telegram, отвечаем лично.</p></div><a class="btn btn-ghost" href="https://t.me/DeathTik" target="_blank" rel="noopener noreferrer">Написать @DeathTik</a></div>
@@ -1008,58 +1008,33 @@ function loadAdmin() { loadApps(); loadKeys(); loadVids(); }
 async function checkLauncher() {
   let ok = false;
   try { ok = (await api('/api/launcher')).available; } catch { /* оставим выключенным */ }
-  for (const id of ['dl-hero']) {
-    const a = $(id);
-    a.classList.toggle('off', !ok);
-    if (!ok) { a.removeAttribute('href'); a.textContent = 'Лаунчер скоро'; a.setAttribute('aria-disabled', 'true'); }
-  }
+  $('dl-hero').hidden = !ok;
 }
-
-/* ---------- солнце в шапке главной ---------- */
-(function () {
-  const cv = $('sky'), ctx = cv.getContext('2d');
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const COLORS = ['255,176,46', '255,106,43', '181,140,255'];
-  let W = 0, H = 0, blocks = [], t0 = performance.now(), raf = 0;
-  function resize() {
-    const r = cv.getBoundingClientRect(); if (!r.width) return;
-    const dpr = Math.min(2, devicePixelRatio || 1);
-    W = r.width; H = r.height; cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    blocks = Array.from({ length: Math.round(W / 28) }, (_, i) => ({ x: Math.random() * W, y: Math.random() * H, s: 6 + Math.random() * 16, v: 6 + Math.random() * 16, c: COLORS[i % 3], a: .12 + Math.random() * .3 }));
-  }
-  function frame(now) {
-    if (!W || cv.offsetParent === null) { raf = requestAnimationFrame(frame); return; } // вкладка скрыта
-    const t = (now - t0) / 1000; ctx.clearRect(0, 0, W, H);
-    const narrow = W < 700, cx = narrow ? W * .8 : W * .74, cy = narrow ? H * .26 : H * .5, R = Math.min(W, H) * (narrow ? .26 : .34);
-    const g = ctx.createRadialGradient(cx, cy, R * .2, cx, cy, R * 2.6);
-    g.addColorStop(0, 'rgba(255,140,40,.35)'); g.addColorStop(1, 'rgba(255,140,40,0)');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-    ctx.save(); ctx.translate(cx, cy); ctx.rotate(t * .08);
-    for (let i = 0; i < 28; i++) {
-      ctx.rotate(Math.PI * 2 / 28);
-      const len = R * (1.35 + .25 * Math.sin(t * 1.2 + i * 1.7));
-      ctx.fillStyle = `rgba(255,176,46,${i % 2 ? .5 : .28})`;
-      ctx.fillRect(R * 1.08, -R * .035, len - R * 1.08, R * .07);
-    }
-    ctx.restore();
-    const sg = ctx.createRadialGradient(cx - R * .3, cy - R * .3, R * .1, cx, cy, R);
-    sg.addColorStop(0, '#fff3c4'); sg.addColorStop(.45, '#ffb02e'); sg.addColorStop(1, '#ff6a2b');
-    ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.fill();
-    for (const b of blocks) {
-      const y = reduce ? b.y : (((b.y - t * b.v) % (H + 40)) + (H + 40)) % (H + 40) - 20;
-      ctx.fillStyle = `rgba(${b.c},${b.a})`; ctx.fillRect(b.x, y, b.s, b.s);
-    }
-    if (!reduce) raf = requestAnimationFrame(frame);
-  }
-  resize(); raf = requestAnimationFrame(frame);
-  let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { resize(); if (reduce) requestAnimationFrame(frame); }, 120); });
-  addEventListener('hashchange', () => { if (reduce) setTimeout(() => { resize(); requestAnimationFrame(frame); }, 50); else setTimeout(resize, 50); });
-})();
+$('preview-client').onclick = () => {
+  $('interface').scrollIntoView({block:'start'});
+  $('gui-title').focus({preventScroll:true});
+};
+function switchTime(night){
+  document.documentElement.dataset.time = night ? 'night' : 'dusk';
+  $('time-toggle').setAttribute('aria-pressed',String(night));
+  $('time-name').textContent = night ? 'Закат' : 'Ночь';
+}
+try { switchTime(localStorage.getItem('sun.landscape') === 'night'); } catch {switchTime(false);}
+$('time-toggle').onclick = () => {
+  const night = document.documentElement.dataset.time !== 'night';
+  switchTime(night);
+  try { localStorage.setItem('sun.landscape',night?'night':'dusk'); } catch {}
+};
+for(let i=0;i<33;i++) {
+  const spark=el('i',{class:'spark'});
+  spark.style.cssText='--x:'+(50+(i*23)%49)+'%;--y:'+(6+(i*17)%80)+'%;--delay:-'+(i*.37)+'s';
+  $('fireflies').append(spark);
+}
 
 /* ---------- старт ---------- */
 (async () => { await loadMe(); route(); checkLauncher(); })();
 
 </script>
 
-<script type="module" src="/sun-motion.js"></script>
+<script type="module" src="/sun-motion.js?v=valley1"></script>
 </body></html>
