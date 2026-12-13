@@ -265,7 +265,7 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 18px 0 6px; width: 10
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:60}
 body{min-height:100vh}
 </style>
-<div class="demo-bar">ДЕМО. Сервер имитируется прямо на странице, данные хранятся только в этой вкладке. Чтобы стать админом, зарегистрируйтесь с юзернеймом <b>admin</b>.</div>
+
 <header class="top">
   <div class="wrap top-in">
     <a class="logo" href="#home" aria-label="Sun Client"><i class="logo-sun"></i>SUN<span>CLIENT</span></a>
@@ -276,7 +276,7 @@ body{min-height:100vh}
       <a href="#partner" data-r="partner">Партнёрство</a>
       <a href="https://t.me/DeathTik" target="_blank" rel="noopener noreferrer">Связь</a>
       <a href="#admin" data-r="admin" id="nav-admin" hidden>Админ-панель</a>
-      <a href="/loader-login.html" id="nav-profile" class="nav-cta">Войти</a>
+      <a href="#profile" id="nav-profile" class="nav-cta">Войти</a>
     </nav>
   </div>
 </header>
@@ -356,7 +356,7 @@ body{min-height:100vh}
     </div>
 
     <div id="pt-app">
-      <div id="partner-gate"></div>
+      <p class="sub small">Демо партнёрского раздела. Заявки остаются только в этой вкладке.</p><div id="partner-gate"></div>
       <form id="partner-form" class="card form" novalidate>
       <label for="p-desc">Описание</label>
       <textarea id="p-desc" rows="4" maxlength="1000" placeholder="Расскажите о себе и о том, что снимаете"></textarea>
@@ -410,6 +410,7 @@ body{min-height:100vh}
   <div class="wrap page narrow">
     <!-- гость -->
     <div id="auth" hidden>
+      <p id="desktop-intro" class="sub" hidden>Войдите в аккаунт Sun Client, чтобы получить код для лаунчера.</p>
       <p class="eyebrow">Аккаунт</p>
       <h2 id="auth-title">Вход</h2>
       <div class="tabs" role="tablist">
@@ -428,9 +429,9 @@ body{min-height:100vh}
         <label for="r-email">Почта</label>
         <input id="r-email" type="email" autocomplete="email" inputmode="email">
         <label for="r-user">Юзернейм</label>
-        <input id="r-user" type="text" autocomplete="username" maxlength="20" placeholder="латиница, цифры, _">
+        <input id="r-user" type="text" autocomplete="username" maxlength="20" placeholder="3–20 символов, буквы, цифры, _ или -">
         <label for="r-pass">Пароль</label>
-        <input id="r-pass" type="password" autocomplete="new-password" placeholder="от 8 символов">
+        <input id="r-pass" type="password" autocomplete="new-password" minlength="10" maxlength="128" placeholder="от 10 до 128 символов">
         <p class="msg" id="r-msg" role="status"></p>
         <button class="btn btn-sun" type="submit">Создать аккаунт</button>
       </form>
@@ -443,33 +444,22 @@ body{min-height:100vh}
         <h2 id="me-name"></h2>
         <span class="role" id="me-role"></span>
       </div>
+      <div class="card form" id="desktop-panel">
+        <h3>Вход в лаунчер</h3>
+        <p id="desktop-hint" class="sub small">В лаунчере нажмите «Войти через сайт». Здесь появится кнопка подтверждения.</p>
+        <button type="button" class="btn btn-sun" id="desktop-issue" hidden>Подтвердить вход в лаунчер</button>
+        <div id="desktop-result" hidden>
+          <label for="desktop-code">Код входа на 5 минут</label>
+          <input id="desktop-code" readonly autocomplete="off" spellcheck="false" style="width:100%">
+          <button type="button" class="btn btn-sun" id="desktop-copy">Скопировать код</button>
+        </div>
+        <p role="status" class="msg" id="desktop-msg"></p>
+      </div>
       <div class="stats">
         <div><small>UID</small><b id="me-uid"></b></div>
         <div><small>Почта</small><b id="me-email"></b></div>
-        <div><small>Подписка</small><b id="me-sub"></b></div>
-        <div><small>HWID</small><b id="me-hwid"></b></div>
       </div>
-
-      <form id="key-form" class="card form" novalidate>
-        <h3>Ввести ключ</h3>
-        <label for="k-key">Ключ клиента</label>
-        <input id="k-key" type="text" autocomplete="off" spellcheck="false" placeholder="SUN-XXXXXXXX-XXXXXXXX-XXXXXXXX">
-        <p class="msg" id="k-msg" role="status"></p>
-        <button class="btn btn-sun" type="submit">Активировать</button>
-      </form>
-
-      <div class="card form">
-        <h3>HWID</h3>
-        <p class="sub small" id="hwid-text"></p>
-        <button class="btn btn-ghost" id="hwid-reset" type="button">Сбросить HWID · 199 ₽ / 99 ₴</button>
-      </div>
-
-      <div class="card form">
-        <h3>Лаунчер</h3>
-        <p class="sub small">Скачайте лаунчер, войдите в него своим юзернеймом и паролем от сайта.</p>
-        <a class="btn btn-sun" id="dl-profile" href="/download/launcher">Скачать лаунчер</a>
-      </div>
-
+      <p class="sub small" style="margin-top:18px">Лицензия проверяется в лаунчере. Для активации скопируйте лицензию и нажмите «Активировать» в приложении.</p>
       <button class="btn btn-ghost" id="logout" type="button">Выйти из аккаунта</button>
     </div>
   </div>
@@ -555,7 +545,7 @@ body{min-height:100vh}
 <div class="toast" id="toast" role="status"></div>
 
 <script>
-/* ДЕМО: имитация сервера прямо в браузере. Данные живут только в этой вкладке. */
+/* Локальные примеры для партнёрского раздела. Учётные данные сюда не передаются. */
 (function () {
   const DAY = 86400000, now = () => Date.now();
   const db = { users: [], keys: [], apps: [], videos: [], me: null, uid: 1000 };
@@ -578,31 +568,6 @@ body{min-height:100vh}
     return null;
   }
   const routes = {
-    'GET /api/me': () => ({ user: db.me ? pub(db.me) : null }),
-    'POST /api/register': (b) => {
-      const email = s(b.email, 120).toLowerCase(), username = s(b.username, 20), pw = b.password || '';
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) throw new E(400, 'Введите корректную почту');
-      if (!/^[A-Za-z0-9_]{3,20}$/.test(username)) throw new E(400, 'Юзернейм: 3–20 символов, латиница, цифры и _');
-      if (pw.length < 8) throw new E(400, 'Пароль должен быть от 8 символов');
-      if (db.users.some((u) => u.email === email)) throw new E(409, 'Эта почта уже зарегистрирована');
-      if (db.users.some((u) => u.username.toLowerCase() === username.toLowerCase())) throw new E(409, 'Этот юзернейм занят');
-      const u = { uid: ++db.uid + 1, username, email, pw, admin: username.toLowerCase() === 'admin', media: false, sub: 0, hwid: null, created: now() };
-      db.users.push(u); db.me = u; return { user: pub(u) };
-    },
-    'POST /api/login': (b) => {
-      const l = s(b.login, 120).toLowerCase();
-      const u = db.users.find((x) => x.username.toLowerCase() === l || x.email === l);
-      if (!u || u.pw !== b.password) throw new E(401, 'Неверный логин или пароль');
-      db.me = u; return { user: pub(u) };
-    },
-    'POST /api/logout': () => { db.me = null; return { ok: true }; },
-    'POST /api/redeem': (b) => {
-      const u = need(), k = db.keys.find((x) => x.key === s(b.key, 60).toUpperCase());
-      if (!k) throw new E(404, 'Ключ не найден'); if (k.usedBy) throw new E(409, 'Ключ уже активирован');
-      k.usedBy = u.username; k.usedAt = now(); u.sub = ext(u, k.days); return { user: pub(u) };
-    },
-    'POST /api/hwid/reset': () => { throw new E(402, 'Сброс HWID платный. Оплатите в профиле, админ сбросит привязку.'); },
-    'GET /api/launcher': () => ({ available: false }),
     'POST /api/partner': (b) => {
       const u = need();
       if (!s(b.description, 1000) || !s(b.channel, 300) || !s(b.telegram, 64) || !s(b.promo, 32)) throw new E(400, 'Заполните все поля');
@@ -644,7 +609,9 @@ body{min-height:100vh}
       a.status = b.action === 'accept' ? 'accepted' : 'rejected'; if (b.action === 'accept') a.u.media = true; return { ok: true };
     },
   };
-  window.fetch = async (path, opt = {}) => {
+  window.partnerDemo = async (path, opt = {}) => {
+    if (!me) db.me = null;
+    else if (db.me?.uid !== me.uid) db.me = {uid:me.uid,username:me.username,media:!!me.isMedia,admin:false};
     const key = `${(opt.method || 'GET').toUpperCase()} ${String(path).split('?')[0]}`;
     const h = routes[key]; let status = 200, data;
     try { if (!h) throw new E(404, 'Не найдено'); data = h(opt.body ? JSON.parse(opt.body) : {}); }
@@ -685,9 +652,16 @@ function el(tag, props = {}, ...kids) {
 async function api(path, body) {
   const opt = body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
   let r;
-  try { r = await fetch(path, opt); } catch { throw new Error('Нет связи с сервером'); }
+  try {
+    if (/^\/api\/(me|login|register|logout|launcher|launcher\/ticket)$/.test(path)) {
+      r = await fetch('/api/auth?action=' + encodeURIComponent(path.slice(4)), {...opt, credentials:'same-origin', cache:'no-store'});
+    } else r = await window.partnerDemo(path,opt);
+  } catch { throw new Error('Нет связи с сервером'); }
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(data.error || 'Ошибка');
+  if (!r.ok) {
+    const err = new Error(data.error || 'Ошибка соединения с сайтом.');
+    err.status = r.status; throw err;
+  }
   return data;
 }
 function say(node, text, kind) { node.textContent = text || ''; node.className = 'msg' + (kind ? ' ' + kind : ''); }
@@ -769,7 +743,9 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePay()
 /* ---------- роутинг ---------- */
 const VIEWS = ['home', 'pricing', 'partner', 'profile', 'admin'];
 function route() {
-  let r = location.hash.replace('#', '') || 'home';
+  let r = desktopRequest() ? 'profile' : location.hash.replace('#', '') || 'home';
+  $('nav-profile').hash = desktopRequest() ? location.hash : '#profile';
+  if (!desktopRequest()) clearDesktop();
   if (!VIEWS.includes(r)) r = 'home';
   if (r === 'admin' && !(me && me.role === 'admin')) r = me ? 'profile' : 'home'; // вкладка только для админа
   document.querySelectorAll('.view').forEach((v) => (v.hidden = v.dataset.view !== r));
@@ -780,7 +756,7 @@ function route() {
   if (r === 'partner') renderPartner();
   if (r === 'admin') loadAdmin();
 }
-window.addEventListener('hashchange', route);
+window.addEventListener('hashchange', () => {clearDesktop();route();});
 $('burger').addEventListener('click', () => {
   const open = $('nav').classList.toggle('open');
   $('burger').setAttribute('aria-expanded', open);
@@ -788,29 +764,71 @@ $('burger').addEventListener('click', () => {
 
 /* ---------- сессия ---------- */
 function applyUser(u) {
+  clearDesktop();
   me = u;
   $('nav-admin').hidden = !(u && u.role === 'admin');
   $('nav-profile').textContent = u ? u.username : 'Войти';
 }
 async function loadMe() {
-  try { applyUser((await api('/api/me')).user); } catch { applyUser(null); }
+  try { applyUser((await api('/api/me')).user); } catch (e) { applyUser(null); say($('l-msg'),e.message,'err'); }
 }
 
 /* ---------- профиль ---------- */
 function renderProfile() {
+  setDesktopHint();
   $('auth').hidden = !!me; $('me').hidden = !me;
   if (!me) return;
   $('me-name').textContent = me.username;
   const r = $('me-role'); r.textContent = ROLE_NAMES[me.role]; r.className = 'role ' + me.role;
   $('me-uid').textContent = me.uid;
   $('me-email').textContent = me.email;
-  $('me-sub').textContent = me.subscription === 'forever' ? 'Навсегда' : me.subscription ? 'до ' + fmtDate(me.subscription) : 'Нет подписки';
-  $('me-hwid').textContent = me.hwid || 'Не привязан';
-  $('hwid-text').textContent = me.hwidBound
-    ? 'Подписка привязана к вашему ПК. Если вы сменили компьютер, HWID можно сбросить за 199 ₽ (99 ₴).'
-    : 'HWID привяжется автоматически при первом запуске клиента на вашем ПК.';
-  
+  $('desktop-issue').hidden = !desktopRequest();
+  $('desktop-hint').textContent = desktopRequest()
+    ? 'Подтвердите вход, только если сами открыли лаунчер. Никому не передавайте код.'
+    : 'Нажмите «Войти через сайт» в лаунчере. В открывшейся вкладке подтвердите вход.';
 }
+function setDesktopHint() { $('desktop-intro').hidden = !desktopRequest(); }
+function desktopRequest() {
+  return /^#desktop=([A-Za-z0-9_-]{43})$/.exec(location.hash)?.[1] || '';
+}
+let expiry;
+function clearDesktop(){
+  clearTimeout(expiry);
+  $('desktop-code').value = '';
+  $('desktop-result').hidden = true;
+  $('desktop-issue').hidden = !desktopRequest();
+  say($('desktop-msg'),'');
+}
+$('desktop-issue').onclick = async () => {
+  const state = desktopRequest(), user = me, btn = $('desktop-issue');
+  if (!state || !user) return;
+  clearDesktop(); busy(btn,true);
+  try {
+    const current = (await api('/api/me')).user;
+    if (!current || current.uid !== user.uid) {
+      applyUser(current); renderProfile(); toast('Аккаунт изменился. Проверьте имя и подтвердите вход снова.'); return;
+    }
+    const result = await api('/api/launcher/ticket',{state});
+    if (state !== desktopRequest() || me !== user) return;
+    if (!result.code) throw new Error('Не удалось получить код. Попробуйте ещё раз.');
+    $('desktop-code').value = result.code;
+    $('desktop-result').hidden = false;
+    btn.hidden = true;
+    say($('desktop-msg'),'Скопируйте код и нажмите «Вставить код» в лаунчере.','ok');
+    expiry = setTimeout(() => { clearDesktop(); say($('desktop-msg'),'Код истёк. Подтвердите вход ещё раз.'); },300000);
+  } catch(err) {
+    if (err.status === 401) {applyUser(null); renderProfile(); say($('l-msg'),'Сессия истекла. Войдите снова.','err');}
+    else say($('desktop-msg'),err.message,'err');
+  } finally {busy(btn,false);}
+};
+$('desktop-copy').onclick = async () => {
+  const input = $('desktop-code');
+  if (!input.value) return;
+  try { await navigator.clipboard.writeText(input.value);say($('desktop-msg'),'Код скопирован. Нажмите «Вставить код» в лаунчере.','ok'); }
+  catch { input.select(); say($('desktop-msg'),'Нажмите Ctrl+C, чтобы скопировать код.'); }
+};
+window.addEventListener('pagehide',clearDesktop);
+window.addEventListener('pageshow',async e=>{if(e.persisted){await loadMe();route();}});
 function setAuthTab(reg) {
   $('tab-login').classList.toggle('on', !reg); $('tab-reg').classList.toggle('on', reg);
   $('login-form').hidden = reg; $('reg-form').hidden = !reg;
@@ -835,15 +853,10 @@ $('reg-form').addEventListener('submit', async (e) => {
   } catch (err) { say(m, err.message, 'err'); }
   busy(btn, false);
 });
-$('key-form').addEventListener('submit', async (e) => {
-  e.preventDefault(); const btn = e.submitter, m = $('k-msg'); say(m, '');
-  busy(btn, true);
-  try { applyUser((await api('/api/redeem', { key: $('k-key').value })).user); $('k-key').value = ''; renderProfile(); say(m, 'Ключ активирован. Подписка включена.', 'ok'); }
-  catch (err) { say(m, err.message, 'err'); }
-  busy(btn, false);
-});
-$('hwid-reset').addEventListener('click', () => openPay(HWID_RESET));
-$('logout').addEventListener('click', async () => { await api('/api/logout', {}).catch(() => {}); applyUser(null); location.hash = '#home'; route(); });
+$('logout').onclick = async () => {
+  try { await api('/api/logout',{}); applyUser(null); if(!desktopRequest()) location.hash='#home'; route(); }
+  catch (err) { toast(err.message); }
+};
 
 /* ---------- партнёрство ---------- */
 function setPartnerTab(t) {
@@ -995,7 +1008,7 @@ function loadAdmin() { loadApps(); loadKeys(); loadVids(); }
 async function checkLauncher() {
   let ok = false;
   try { ok = (await api('/api/launcher')).available; } catch { /* оставим выключенным */ }
-  for (const id of ['dl-hero', 'dl-profile']) {
+  for (const id of ['dl-hero']) {
     const a = $(id);
     a.classList.toggle('off', !ok);
     if (!ok) { a.removeAttribute('href'); a.textContent = 'Лаунчер скоро'; a.setAttribute('aria-disabled', 'true'); }
