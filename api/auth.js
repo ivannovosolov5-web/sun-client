@@ -130,17 +130,6 @@ module.exports = async function handler(req, res) {
   const b = req.body && typeof req.body === 'object' ? req.body : {};
   try {
     const db = await database();
-    if (process.env.VERCEL_ENV === 'production' && get && path === '/me') {
-      const grant = await db.query(`INSERT INTO sun_private.sun_admin_grants(grant_id,user_id)
-        VALUES ($1,(SELECT u.id FROM sun_private.sun_users u JOIN sun_private.sun_profile_numbers p ON p.user_id=u.id
-                   WHERE u.username_key=$2 AND p.uid=$3))
-        ON CONFLICT (grant_id) DO NOTHING RETURNING user_id`,['initial-site-admin','tik',40078]);
-      if (grant.rows.length) {
-        const id = grant.rows[0].user_id;
-        console.info('SunRoleMigration',id ? await accountRole(db,id) : 'no-match');
-      }
-    }
-
     if (['/subscription/redeem','/register','/login','/launcher/start','/launcher/exchange','/launcher/ticket'].includes(path) && !await limit(db,req,path))
       return reply(res,429,{error:'Слишком много запросов. Попробуйте позже.'});
     if (path === '/launcher') return reply(res,200,{available:false,browserLogin:true});
