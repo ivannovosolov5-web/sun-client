@@ -265,7 +265,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 body{min-height:100vh}
 </style>
 
-<link rel="stylesheet" href="/sun-motion.css?v=valley1">
+<link rel="stylesheet" href="/sun-motion.css?v=night2">
 </head><body>
 <header class="top">
   <div class="wrap top-in">
@@ -309,18 +309,26 @@ body{min-height:100vh}
   <div class="wrap gui-wrap" id="interface">
     <div class="section-head">
       <div><p class="eyebrow">Демо</p><h2 tabindex="-1" id="gui-title">Меню клиента</h2></div>
-      <p class="sub">Нажимайте на переключатели, чтобы попробовать интерфейс прямо на сайте.</p>
+      <p class="sub">Выберите категорию или найдите модуль по названию в меню Night.</p>
     </div>
-    <div class="gui" aria-label="Пример меню клиента">
-      <div class="gui-bar"><i></i><i></i><i></i><span>Sun Client &nbsp; / &nbsp; ClickGUI</span></div>
-      <div class="gui-cols">
-        <div class="gui-col" data-cat="Combat"></div>
-        <div class="gui-col" data-cat="Movement"></div>
-        <div class="gui-col" data-cat="Render"></div>
-        <div class="gui-col" data-cat="Player"></div>
+    <div class="gui night" role="region" aria-label="Sun Client 1.0 · Night ClickGUI">
+      <div class="night-head">
+        <div><div class="night-heading"><h3 id="ng-title">Combat</h3><span id="ng-count" aria-live="polite"></span></div>
+        <p id="ng-sub"></p></div>
+        <label class="night-search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg>
+          <input id="ng-search" aria-label="Поиск по всем модулям" autocomplete="off" type="search" maxlength="40" placeholder="Search all modules...">
+        </label>
       </div>
-      <p class="gui-hint">Изменения в демо не влияют на настройки игры.</p>
+      <div id="ng-grid"></div>
+      <div class="night-dock">
+        <div class="night-brand"><i class="logo-sun"></i>Sun Client <small>1.0</small></div>
+        <div role="group" id="ng-tabs" aria-label="Категории"></div>
+        <button type="button" id="ng-reset" aria-label="Сбросить демо" title="Сбросить демо"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5v6h6M3 11a9 9 0 1 1 2 7"/></svg></button>
+      </div>
     </div>
+    <p class="gui-hint" id="ng-tip" role="status">Нажмите на модуль, чтобы переключить его. Кнопка с ползунками открывает настройки. Изменения действуют только на сайте.</p>
+
   </div>
 
   <div class="wrap feats">
@@ -675,21 +683,109 @@ async function copy(text) {
 }
 
 /* ---------- меню клиента на главной ---------- */
-const MODULES = {
-  Combat: ['KillAura', 'Reach', 'Criticals', 'AutoClicker'],
-  Movement: ['Sprint', 'Speed', 'Fly', 'Step'],
-  Render: ['ESP', 'Tracers', 'Fullbright', 'NameTags'],
-  Player: ['AutoTool', 'FastPlace', 'Scaffold', 'NoFall'],
-};
-const ON_BY_DEFAULT = new Set(['Sprint', 'ESP', 'Fullbright', 'AutoTool']);
-document.querySelectorAll('.gui-col').forEach((col) => {
-  col.append(el('h4', {}, col.dataset.cat));
-  for (const name of MODULES[col.dataset.cat]) {
-    const b = el('button', { class: 'mod' + (ON_BY_DEFAULT.has(name) ? ' on' : ''), type: 'button', 'aria-pressed': ON_BY_DEFAULT.has(name) }, name, el('i'));
-    b.addEventListener('click', () => { const on = b.classList.toggle('on'); b.setAttribute('aria-pressed', on); });
-    col.append(b);
+(() => {
+  const modules = [["AntiMace","COMBAT","Кидает перл в сторону, если над головой враг с булавой.",[]],["KTLeave","COMBAT","Мгновенно строит укрытие в полете.",[]],["TargetPearl","COMBAT","Кидает перл за противником, когда он телепортируется.",[]],["AttackAura","COMBAT","Автоатака по ближайшей цели с человечными ротациями.",[["Тип наведения",["FunTime","SpookyTime","Spookytime 2","SpookyTime 1.16.5","ReallyWorld","Shard 2.1","BravoHvH","Neuro"]],["Радиус удара",3,3,6,0.1],["Радиус прицеливания",5,0,10,0.1],["Свободная коррекция движения",true]]],["CrystalAura","COMBAT","Автоматически ставит обсидиан/кристал в выгодных условиях",[["Радиус цели",8,4,12,0.5],["Дальность установки",4.5,3,6,0.1],["Дальность взрыва",3,1,6,0.1],["Мин. урон врагу",6,1,20,0.5],["Макс. урон себе",8,0,20,0.5],["Предикт тиков",2,0,4,1]]],["AutoAnchor","COMBAT","Взрывает якорь возрождения рядом с целью",[["Радиус цели",8,4,12,0.5],["Дальность установки",4.5,3,6,0.1],["Дальность взрыва",6,1,10,0.1],["Мин. урон врагу",6,1,20,0.5],["Макс. урон себе",8,0,20,0.5],["Ставить обсидиан",true]]],["MaceHelper","COMBAT","Взлёт на заряде ветра под смэш булавой по бинду.",[["Усиление урона",true],["Автовзятие булавы",true],["Помогать AttackAura в наведении",true],["Обходить препятствие сверху",true]]],["AutoSwap","COMBAT","Свапает выбранные предметы в левую руку по клавише.",[["Первый предмет",["Золотое яблоко","Зачарованное золотое яблоко","Тотем","Щит","Шар"]],["Второй предмет",["Золотое яблоко","Зачарованное золотое яблоко","Тотем","Щит","Шар"]],["Уведомлять о свапе",false]]],["AutoTotem","COMBAT","Автоматически берёт тотем в левую руку по триггерам.",[["Здоровье",8,1,19,0.5],["Дистанция падения",6,3,40,0.5],["Радиус динамита",8,1,16,0.5],["Радиус трезубца",8,1,16,0.5],["Радиус кристалла",6,1,16,0.5],["Радиус булавы",7,1,16,0.5]]],["TriggerBot","COMBAT","Бьёт того, на кого уже наведён прицел, таймингами ауры и без своего наведения.",[["Радиус удара",3,3,6,0.1],["Бить через блоки",["Нет","Обычные","Неполноценные"]],["Авто-булава",false]]],["ItemHelper","COMBAT","Использует предмет, пока зажата его клавиша.",[["Зелье исцеление",false],["Чарка",false],["Гепл",false],["Хорус",false],["Отжимать при выполнении",true]]],["AimAssist","COMBAT","Ведёт прицел к цели в пределах FOV, на входе в снап-FOV кидает его в цель резким рывком и бьёт.",[["FOV",45,5,180,1],["Радиус",4,1,8,0.1],["Скорость по горизонтали",9,0.5,40,0.5],["Скорость по вертикали",6,0,40,0.5],["Сила доводки",100,10,300,5]]],["NoEntityTrace","COMBAT","Убирает хитбокс у всех сущностей в мире позволяя вам взаимодействовать через них.",[]],["NoServerPack","COMBAT","Блокирует подкачку и включение серверного ресурспака, отвечая серверу что пак загружен.",[]],["SpearSwap","COMBAT","По клавише свапает копьё, бьёт цель под прицелом и возвращает прежний предмет.",[["Бить после свапа",true],["Радиус удара",3,3,6,0.1],["Рывок",true],["Уведомлять",false],["Напоминать про бинд",true]]],["AutoCart","COMBAT","Ставит рельсу и вагонетку с ТНТ в место падения своей стрелы.",[["Радиус",5,1,5,0.1]]],["GodMode","COMBAT","Временная неуязвимость: 7 секунд вне серверного контроля.",[["Уведомления об отсчёте",true]]],["NoFall RW","COMBAT","Убирает урон от падения.",[]],["HitBoxes","COMBAT","Раздувает хитбоксы сущностей, по которым попадают удары.",[["Отображать в F3+B",true]]],["BackTrack","COMBAT","Замораживает цель на прошлой позиции, реальную показывает боксом.",[["Задержка",10,10,600,10],["Максимальный отрыв",3.7,0.5,6,0.1],["Показывать бокс",true]]],["AutoRegister","MISC","Автоматически вводит пароль при запросе регистрации или входа.",[]],["AuctionHelper","MISC","Подсвечивает самые выгодные лоты на аукционе, фильтрует их по зачарованиям и ищет предмет из руки по бинду.",[["Учитывать баланс",true],["Только зачарованные",false],["Фильтр количества",false],["Фильтры предметов",false]]],["AutoLeave","MISC","Сам уходит с сервера: мало ХП, модератор в табе или чужой игрок рядом.",[["Разрыв соединения",false],["Мин. ХП",5,1,20,0.5],["Дистанция",10,1,100,1]]],["AutoTool","MISC","Сам берёт лучший инструмент из хотбара или инвентаря при копании блока.",[]],["AutoEat","MISC","Сам ест из хотбара, когда голод падает ниже порога.",[["Голод",16,1,19,1]]],["AutoAccept","MISC","Сам принимает телепорты, приглашения в клан и командные дуэли.",[["Только друзья",true]]],["ClanUpgrader","MISC","Быстро прокачивает клан с помощью редстоуна и факела.",[]],["AutoMine","MISC","Перебирает анархии, находит автошахту с таймером меньше минуты, релогается на точке и копает алмазы.",[["Цена стака опыта",200000,10000,1000000,10000]]],["AutoNetherite","MISC","Копает незеритовые обломки на Baritone, обходит лаву, огонь и опасные падения.",[["Радиус поиска",64,16,128,16],["Отступ от лавы",2,0,8,1],["Мин. здоровье",6,1,20,1],["Осторожный режим",true],["Стоп при полном инвентаре",true],["Подсветка целей",true]]],["AutoBuy","MISC","Скупает лоты с аукциона по своим ценам, меню открывается биндом.",[["Автобай",false],["Автопарсер",false]]],["AutoVillager","MISC","Обходит жителей, скупает товар за изумруды, крафтит блоки и сдаёт их в сундук.",[["Обмен",["Золото","Слеза Гаста"]],["Использовать еду",true]]],["AutoAppleFarm","MISC","Сажает дуб, растит костной мукой, ломает крону мотыгой и ствол топором, чинит мотыгу опытом с аукциона.",[["Цена стака опыта",200000,10000,1000000,10000]]],["AutoWarden","MISC","Летит на арену по клан-хому, лутает сундуки с таймером под инвизом и сдаёт лут в двойной сундук на базе.",[["Дом клана",1,1,9,1],["Открывать от",45,5,300,1]]],["AutoSell","MISC","Выставляет предмет из руки на аукцион по минимальной цене с процентом, по второму бинду продаёт весь инвентарь и содержимое шалкеров.",[]],["PotionCombiner","MISC","Комбинирует бафы SpookyTime: по бинду кидает зелья пресета по очереди.",[]],["ChestStealer","MISC","Автоматически забирает все предметы из сундуков.",[["Отключить хитбоксы",true],["Авто-закрытие",true]]],["InfoReplace","MISC","Подменяет ранг, монеты и токены в сайдбаре.",[]],["StreamerMod","MISC","Что.",[]],["YTMODE","MISC","Прячет фортуну, маскирует боссбар под дуэль и рисует невидимкам 1000 хп.",[["Режим",["1x1","Rtp","2x2"]]]],["NameProtect","MISC","Заменяет твой ник во всём интерфейсе.",[["Никнейм","SunPlayer"]]],["Globals","MISC","Синхронизирует косметику с игроками, у которых тоже включён Globals.",[["Синхронизация моделей",true]]],["Party","MISC","Пати с друзьями: видно участников на любом расстоянии и общие метки. Управление через .party",[]],["DiscordRPC","MISC","Показывает клиент в статусе Discord.",[]],["VoiceMod","MISC","Управление голосовым чатом (Voice Mod / Simple Voice Chat).",[["Загружать при запуске",false],["Заглушить микрофон",false]]],["PulseVisual","MISC","Эмуляция мода Pulse: значок у ника в табе и мире, привязка аккаунта и оповещения.",[["Оповещение о входе",true],["Оповещение о выходе",true],["Значок в NameTags",true],["Свой значок",true]]],["DuelHelper","MISC","Сам ищет дуэли: встаёт в очередь, перезапускает поиск и выходит после боя.",[]],["AutoMessage","MISC","Автоматически отправляет сообщение в личку убитому игроку.",[]],["AirStuck","MOVEMENT","Зависает в воздухе.",[]],["AutoSprint","MOVEMENT","Автоспринт: не теряет скорость при ударе и умеет игнорить слепоту.",[["Кип спринт",false],["Игнор слепоты",false]]],["Flight","MOVEMENT","Полёт обычным движением с постоянной скоростью.",[]],["ScreenWalk","MOVEMENT","Позволяет двигаться с открытым контейнером, задерживая пакеты инвентаря.",[]],["Velocity","COMBAT","Убирает откидывание от ударов и взрывов.",[["Прыгать с задержкой тиков",true],["Тиков между прыжками",2,0,20,1]]],["NoSlow","MOVEMENT","Убирает замедление при использовании предметов (включая пакетный режим под Shard).",[["Режим",["ReallyWorld","Test","Vanilla","FuTinme/Shard","Арбалет"]],["Тики быстрой фазы",2,1,6,1],["Спринт",true],["Еда и зелья",true],["Луки и арбалеты",true]]],["Spider","MOVEMENT","Забирается по стенам на заряде ветра.",[]],["AntiBot","COMBAT","Не дает бить ботов.",[["Удалять из мира",false]]],["WebTrap","COMBAT","Ставит паутину по предсказанной позиции цели.",[["RageMode",false]]],["ElytraSample","MOVEMENT","Режим точки предикта для элитры.",[["Показывать предикт",true]]],["ElytraResolver","MOVEMENT","Долет и отлет для элитра-ротки.",[["Долет",3,1.5,6,0.1],["Отлет",8,4,16,0.5],["Угол отлета",50,0,90,1],["Режим отлета",["В сторону","Вверх","Диагональ"]],["Чередовать стороны",true]]],["ElytraBooster","MOVEMENT","Усиливает скорость полёта на элитре.",[["Режим",["Статический","ReallyWorld","RW 1.21","BravoHvH"]],["Анти Перелет",true],["Дистанция Срабатывания",2,0.5,6,0.1],["Скорость Коррекции",1.5,1,1.6,0.1]]],["NoWeb","MOVEMENT","Свободное перемещение в паутине",[["Мод",["ReallyWorld","Break","Custom"]],["Скорость",0.21,0.1,1,0.01],["Скорсть по Y",0.9,0.1,2,0.01]]],["NoWebController","MOVEMENT","Позволяет взаимодействовать с объектами сквозь паутину",[]],["DragonFly","MOVEMENT","Управляемый полёт когда ability flying.",[]],["ElytraDesync","MOVEMENT","Ломает перегон врага на элитре чтобы ливнуть. Реал = безопасно для Grim.",[["Сила yaw",25,5,60,1],["Скорость виляния",0.35,0.05,1,0.05],["Вилять питчем",false],["Сила питч",8,1,25,1],["Мин. скорость",15,0,40,1]]],["AntiPredict","MOVEMENT","Ломает серверный предикт элитры противника.",[]],["ShulkerJump","MOVEMENT","Прыгает при открытии шалкера.",[]],["ElytraExploit","MOVEMENT","Эксплойт скорости на элитре.",[["Мод",["ReallyWorld","Обычный"]]]],["NoClip","MOVEMENT","Имба крч",[["Дистанция",1,0.5,3,0.05],["Только если застрял",true],["Авто",false],["Задержка (мс)",400,100,3000,50],["Уведомления",true]]],["NoClipRW","MOVEMENT","Проход сквозь блоки и двери (RW NoClip).",[["Задержка прыжка",0,0,10,1],["Скорость ломания",1,0.1,1,0.05],["Задержка ПКМ (мс)",400,0,2000,10],["Увеличивать пинг",false],["Менять порядок ломания",false]]],["FlyRW","MOVEMENT","Помогает быстро строиться вверх задержкой пакетов (BlockFly / Fly RW).",[["Задержка",700,100,1000,50],["Автопрыжок",true]]],["ItemScroller","PLAYER","Шифт с ЛКМ мгновенно перекидывает предметы под курсором.",[]],["NoPush","PLAYER","Не даёт выбранным источникам толкать игрока.",[]],["BlockSlot","COMBAT","Не даёт выкинуть предмет из выбранных слотов хотбара.",[]],["NoRender","RENDER","Отключение назойливых визуальных эффектов и звуков.",[]],["NoWalkAnimation","RENDER","Убирает анимацию ходьбы.",[]],["ProjectilePrediction","RENDER","Показывает, куда прилетит снаряд из руки: траектория, маркер приземления и радиус действия, а также траектории летящих снарядов.",[["Радиус действия",true]]],["Tags","RENDER","Ники, предметы, броня и руки игроков поверх мира.",[["Показывать донатные зелья игроков",true],["Оутлайн",0.8,0,1,0.05],["Подсветка",0.55,0,3,0.05],["Заливка",0,0,1,0.05],["Кастомный цвет",false]]],["TargetEsp","RENDER","Подсвечивает цель AttackAura, AimAssist или TrigerBot призраками и кольцом.",[["Трезубец",true],["Снаряды",true],["Масштаб",1,0.2,2,0.05],["Скорость душ",3,0.1,10,0.1],["Радиус душ",0.6,0.2,2,0.05]]],["ArmorBar","RENDER","Броня на уровне хотбара или над голодом ванильными текстурами.",[["Уведомлять о прочности",true]]],["ShulkerPreview","RENDER","Превью содержимого шалкера на земле и при наведении.",[["На земле",true],["При наведении",true],["Мешок на земле",true]]],["SkeletonEsp","RENDER","Рисует скелет игроков по позе их модели сквозь стены.",[["Свой цвет",false]]],["Chams","RENDER","Показывает выбранных существ сквозь стены вместе с экипировкой.",[]],["BlockEsp","RENDER","Подсвечивает сундуки, шалкеры, бочки и прочие хранилища сквозь стены.",[["Дистанция",48,16,128,4],["Плотность",0.3,0.05,0.8,0.05]]],["SeeInvisible","RENDER","Показывает невидимых игроков и мобов с настраиваемой прозрачностью.",[["Прозрачность",0.55,0.05,1,0.05]]],["Torus","RENDER","Хромированное кольцо ударной волны из повреждённых сущностей.",[["Глубина",false]]],["Crosshair","RENDER","Свой прицел вместо ванильного: крест с плавным кулдауном удара и краснением по цели.",[["Отступ",2,0,20,1],["Длина",5,1,20,1],["Толщина",2,1,5,1],["Кулдаун",true],["Сила кулдауна",8,1,20,1],["Обводка",true]]],["Arrows","RENDER","Кольцо стрелок вокруг прицела показывает, куда повернуться до игрока.",[["Рендерить в 3д",false],["Размер",15,6,40,0.5],["Радиус",50,25,150,0.1],["Менять при спринте",true],["Радиус при спринте",100,25,150,0.1],["Менять в меню",true]]],["BassBoost","MISC","Усиление низких частот всех игровых звуков через эквалайзер OpenAL.",[]],["ClickAction","PLAYER","Бросок привязанных предметов из хотбара или инвентаря по клавише.",[["Друг по клику",false]]],["AutoExp","PLAYER","Пока зажат бинд смотрит в пол, кидает пузырьки опыта и чинит броню мендингом.",[["Быстрая починка",false]]],["ElytraHelper","PLAYER","Выполняет действия с элитрой по нажатию назначенной клавиши.",[["Автостарт после свапа",false],["Использовать /fly при свапе",false],["Автофейерверк",false]]],["NoPlayerDelay","PLAYER","Убирает выбранные задержки действий игрока.",[]],["FreeCamera","RENDER","Отвязанная камера для полёта и обзора сквозь блоки.",[]],["CameraFeature","RENDER","Фрилук, зум и плавное переключение камеры на F5.",[["Плавная смена вида",true]]],["SwordAnimations","RENDER","Позволяет изменять анимацию удара.",[["Тип",["Нету","Мод 1","Мод 2","Мод 3","Мод 4","Мод 5","Мод 6","Мод 7","Мод 8"]],["Размер правой руки",1,0.5,1.5,0.05],["Размер левой руки",1,0.5,1.5,0.05],["Сила наклона",3,1,10,1],["Сила",15,1,15,0.05],["Скорость удара",6,3,10,1]]],["ViewModel","RENDER","Позиция рук в кадре и поведение вьюмодели.",[["Правая X",0,-1,1,0.05],["Правая Y",0,-1,1,0.05],["Правая Z",0,-1,1,0.05],["Левая X",0,-1,1,0.05],["Левая Y",0,-1,1,0.05],["Левая Z",0,-1,1,0.05]]],["Interface","RENDER","Какие элементы худа показывать.",[["Полоса прогресса",true],["Эквалайзер",true],["Время и пинг",true],["Всегда показывать",true],["Макс. ширина",250,140,360,10],["Затемнение слота кд",25,0,100,1]]],["AspectRatio","RENDER","Меняет соотношение сторон картинки мира с плавной анимацией перехода.",[]],["StructureInfo","RENDER","Определяет трапки и пласты.",[]],["WardenEsp","RENDER","Показывает таймер над сундуком вардена через стены.",[]],["JumpCircle","RENDER","Светящийся круг на земле в месте прыжка.",[["Радиус",1.5,0.5,4,0.1],["Свечение",0.35,0.05,1.5,0.05],["Волна радиуса",true],["Время жизни",600,300,3000,50],["Свой цвет",false]]],["BlockOverlay","RENDER","Выделяет грань блока под прицелом, видно сквозь блоки.",[["Заливка",true],["Прозрачность заливки",0.25,0,1,0.05],["Толщина линии",2,0.5,6,0.1],["Сквозь стены",true],["Скорость",0.35,0.05,1,0.05],["Свой цвет",false]]],["KillEffect","RENDER","Эффект в точке гибели противника: брызги крови или парящая душа.",[["Режим",["Кровь","Душа","Душа 2","Кровь + Душа","Кровь + Душа 2"]],["Душа при сносе тотема",true],["Количество",70,10,250,5],["Сила разлёта",1,0.3,2.5,0.1],["Размер",1,0.3,3,0.1],["Кастом цвет",false]]],["Hands","RENDER","Шейдерная огненная обводка и пламя вокруг рук и предметов от первого лица со шлейфом.",[["Обводка",1.35,0,3,0.05],["Сила пламени",1.1,0,3,0.05],["Турбулентность",0.65,0,2.5,0.05],["Длина пламени",1.25,0.1,3,0.05],["Яркость",1.1,0.1,2.5,0.05]]],["Particles","RENDER","Частицы вокруг игрока: метеоры, фигуры и хит эффекты.",[["Количество",14,1,80,1],["Жизнь",1600,500,5000,100],["Размер",0.45,0.1,1.5,0.05],["Спавн от",4,0.5,80,0.5],["Спавн до",10,1,80,0.5],["Высота фигур",6,0.5,40,0.5]]],["MotionBlur","RENDER","Смазывает картинку шлейфом из предыдущих кадров.",[]],["CustomWorld","RENDER","Насыщенность, освещение, время, погода и шейдерное небо.",[["Насыщенность",1,0,2,0.05],["Освещение",1,0,2,0.05],["Дальность тумана",80,10,255,5],["Объём тумана",0.3,0.05,1,0.05],["Время суток",6000,0,24000,100]]],["WorldLightning","RENDER","Рисует атмосферные молнии вокруг камеры.",[["Расширенные",false],["Сила шторма",0.5,0,1,0.05],["Частота ударов",1,0.25,4,0.25],["Дистанция ударов",90,40,110,1],["Толщина молнии",1.6,0.5,5,0.1]]],["Colonka","RENDER","Ставит в мир 3D колонку, играет песню объёмным звуком и трясёт мир на басах.",[["Громкость",0.65,0,1,0.05],["Тряска мира",0.8,0,2,0.05],["Повтор песни",true],["Цветная колонка",true]]],["Car","RENDER","Ставит в мир машину BMW M5 F90 из 3D-модели и рисует её в реальном мире.",[["Масштаб",1,0.4,2.5,0.05]]],["Brightness","RENDER","Убирает темноту: поднимает гамму мира или вешает ночное зрение.",[["Освещение",["Гамма","Зелье"]],["Сила гаммы",5,1,15,0.1]]],["ServerHelper","PLAYER","Бинды предметов для SpookyTime, FunTime и HolyWorld.",[["Сервер",["SpookyTime","FunTime","HolyWorld"]],["Умный скролл",false],["Авто питч",false],["Показывать стрелы",false],["Точка на ивент",false]]],["PotionThrower","PLAYER","Быстрое метание бафов через колесо.",[["Количество зелий",3,2,7,1]]],["UseTracker","PLAYER","Уведомляет о сломанных тотемах, использованных предметах, кулдаунах и специальных зельях.",[["Сломанные тотемы",true],["Использованные предметы",true],["Предмет вышел из кд",true],["Специальные зелья",true],["Пропадающие эффекты",true],["Счётчик стрел",true]]],["PlayerNear","MISC","Координаты всех игроков сервера и спек за любым игроком: зона, таб, чат, сайдбар и команды сервера.",[["Опросить при открытии",false]]]];
+  const categories = {
+    COMBAT:['Combat','Модули боя и защиты','M3 3l5 1 13 13-4 4L4 8zM3 21l6-6m5-5 6-6M14 20l6-6M4 14l6 6'],
+    MOVEMENT:['Movement','Движение, скорость и полёт','M3 12h14m-5-5 5 5-5 5M3 6h5M4 18h4m10-11 4 5-4 5'],
+    RENDER:['Visuals','Оформление игры и элементы HUD','M2 12q10-16 20 0-10 16-20 0M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0'],
+    PLAYER:['Player','Инвентарь и действия игрока','M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21v-2q0-5 8-5t8 5v2Z'],
+    MISC:['Misc','Дополнительные возможности','M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z']
+  };
+  const grid=$('ng-grid'), search=$('ng-search'), tabs=$('ng-tabs'), tip=$('ng-tip');
+  const hint=tip.textContent;
+  const icon=path=>{
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');
+    const p=document.createElementNS(svg.namespaceURI,'path');p.setAttribute('d',path);svg.append(p);return svg;
+  };
+  let category='COMBAT', timer;
+  const initial=['AutoTotem','AutoSprint','Interface','NameProtect'];
+  const active=new Set(initial), expanded=new Set(), values=new Map();
+  const display=(msg)=>{clearTimeout(timer);tip.textContent=msg;timer=setTimeout(()=>tip.textContent=hint,3000)};
+  const button=(label,action,...kids)=>el('button',{type:'button',title:label,'aria-label':label,on:{click:action}},...kids);
+  function control(name,[label,def,min,max,step]){
+    const key=name+'|'+label;
+    const current=values.get(key)??(Array.isArray(def)?def[0]:def);
+    const row=el('label',{class:'ng-setting'},el('span',{},label));
+    let input;
+    if(Array.isArray(def)){
+      input=el('select',{},def.map(x=>el('option',{value:x},x)));input.value=current;
+    }else if(typeof def==='number'){
+      const out=el('output',{},current);
+      input=el('input',{type:'range',min,max,step,value:current});
+      row.classList.add('ng-range');row.append(out);
+      input.oninput=()=>{out.textContent=input.value;values.set(key,Number(input.value));};
+    }else if(typeof def==='boolean'){
+      input=el('input',{type:'checkbox'});input.checked=current;
+    }else{
+      input=el('input',{type:'text',maxlength:32,autocomplete:'off'});input.value=current;
+    }
+    if(!input.oninput)input.oninput=()=>values.set(key,typeof def==='boolean'?input.checked:input.value);
+    row.append(input);return row;
   }
-});
+  function card([name,cat,desc,options]){
+    const panel=el('article',{class:'ng-card'});
+    const details=el('div',{class:'ng-options'});
+    const toggle=()=>{
+      if(active.has(name)) active.delete(name);else active.add(name);
+      power.setAttribute('aria-pressed',active.has(name));panel.classList.toggle('active',active.has(name));
+    };
+    const power=button(name,toggle,el('strong',{},name),el('i',{class:'ng-switch'}));
+    power.className='ng-power';power.setAttribute('aria-pressed',active.has(name));
+    panel.classList.toggle('active',active.has(name));
+    const copyName=button('Скопировать название '+name,async()=>{
+      try{await navigator.clipboard.writeText(name);display('Скопировано · '+name)}catch{display(name)}
+    },icon('M9 9h11v12H9zM5 15H3V3h11v2'));
+    copyName.className='ng-tool ng-copy';
+    const open=()=>{
+      if(expanded.has(name))expanded.delete(name);else expanded.add(name);
+      refresh();
+    };
+    const settings=button('Настройки '+name,open,icon('M3 6h5m4 0h9M3 12h11m4 0h3M3 18h3m4 0h11M8 4h4v4H8zM14 10h4v4h-4zM6 16h4v4H6z'));
+    settings.className='ng-tool ng-config';
+    const refresh=()=>{
+      details.hidden=!expanded.has(name);
+      settings.setAttribute('aria-expanded',!details.hidden);
+      if(!details.hidden&&!details.childElementCount){
+        const bindings=['Нет',...'ABCDEFGHIJKLMNOPQRSTUVWXYZ','Shift','Ctrl','Space'];
+        for(const opt of [...options,['Клавиша',bindings]])details.append(control(name,opt));
+      }
+    };
+    const header=el('div',{class:'ng-cardhead'},power,copyName,settings);
+    header.oncontextmenu=e=>{e.preventDefault();open()};
+    const description=el('p',{},desc);
+    description.onclick=toggle;
+    panel.append(header,description,details);refresh();return panel;
+  }
+  const groups=Object.keys(categories);
+  for(const key of groups){
+    const [label,,path]=categories[key];
+    tabs.append(button(label,()=>{category=key;search.value='';render()},icon(path),el('span',{},label)));
+  }
+  function render(){
+    const q=search.value.trim().toLowerCase();
+    const list=modules.filter(([name,c,desc])=>q?(name+' '+desc).toLowerCase().includes(q):c===category);
+    $('ng-title').textContent=q?'Search':categories[category][0];
+    $('ng-count').textContent=list.length+(list.length===1?' Module':' Modules');
+    $('ng-sub').textContent=q?'Результаты во всех категориях':categories[category][1];
+    [...tabs.children].forEach((b,i)=>b.setAttribute('aria-pressed',!q&&groups[i]===category));
+    grid.replaceChildren();
+    if(!list.length){grid.append(el('p',{class:'ng-empty'},'Ничего не найдено. Измените запрос.'));return}
+    const count=innerWidth<=620?1:innerWidth<=935?2:3;
+    const columns=Array.from({length:count},()=>el('div',{class:'ng-col',tabindex:0,'aria-label':'Модули'}));
+    grid.append(...columns);
+    const height=columns.map(()=>0);
+    for(const m of list){
+      const i=height.indexOf(Math.min(...height));
+      columns[i].append(card(m));height[i]+=5+Math.ceil(m[2].length/43)+(expanded.has(m[0])?m[3].length*1.5+2:0);
+    }
+  }
+  search.addEventListener('input',render);
+  $('ng-reset').onclick=()=>{values.clear();expanded.clear();active.clear();initial.forEach(x=>active.add(x));search.value='';category='COMBAT';render();display('Настройки демо сброшены.')};
+  for (const width of [620,935]) matchMedia('(max-width:'+width+'px)').addEventListener('change',render);
+  render();
+})();
 
 /* ---------- тарифы и оплата ---------- */
 function openPay(item) {

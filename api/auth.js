@@ -1,6 +1,6 @@
 const { Pool } = require('pg');
 const { connectTurso } = require('../lib/turso-auth');
-const { createHash, randomBytes, scrypt, timingSafeEqual, randomUUID, createPrivateKey, sign } = require('node:crypto');
+const { createHash, randomBytes, randomInt, scrypt, timingSafeEqual, randomUUID, createPrivateKey, sign } = require('node:crypto');
 const { promisify } = require('node:util');
 const derive = promisify(scrypt);
 const hash = value => createHash('sha256').update(value).digest('hex');
@@ -11,6 +11,7 @@ const cookieName = '__Host-sun-session';
 const passwordOptions = { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 };
 const schema = 'CREATE SCHEMA IF NOT EXISTS sun_private;' +
 'CREATE TABLE IF NOT EXISTS sun_private.sun_users (id uuid PRIMARY KEY, email text UNIQUE NOT NULL, username text NOT NULL, username_key text UNIQUE NOT NULL, salt text NOT NULL, digest text NOT NULL, created_at timestamptz DEFAULT now());' +
+'CREATE TABLE IF NOT EXISTS sun_private.sun_profile_numbers (user_id uuid PRIMARY KEY REFERENCES sun_private.sun_users(id) ON DELETE CASCADE, uid integer NOT NULL UNIQUE CHECK (uid BETWEEN 10000 AND 99999));' +
 'CREATE TABLE IF NOT EXISTS sun_private.sun_sessions (digest text PRIMARY KEY, user_id uuid NOT NULL REFERENCES sun_private.sun_users(id), kind text NOT NULL, expires timestamptz NOT NULL);' +
 'CREATE TABLE IF NOT EXISTS sun_private.sun_pairs (id text PRIMARY KEY, challenge text NOT NULL, user_id uuid REFERENCES sun_private.sun_users(id), expires timestamptz NOT NULL);' +
 'CREATE TABLE IF NOT EXISTS sun_private.sun_rate (bucket text PRIMARY KEY, attempts integer NOT NULL, expires timestamptz NOT NULL);';
@@ -32,8 +33,29 @@ function database() {
   return initialized ??= postgres().catch(error => { initialized = null; throw error; });
 }
 function reply(res, status, data) { return res.status(status).json(data); }
-function profile(user) {
-  return { uid: user.id, username: user.username, email: user.email, role: 'user',
+// A public number is assigned once. Sessions and ownership always use the UUID.
+async function profileNumber(db,id) {
+  const existing = async () => (await db.query('SELECT uid FROM sun_private.sun_profile_numbers WHERE user_id=$1',[id])).rows[0]?.uid;
+  const known = await existing();
+  if (known != null) return Number(known);
+  const insert = 'INSERT INTO sun_private.sun_profile_numbers (user_id,uid) VALUES ($1,$2) ON CONFLICT DO NOTHING RETURNING uid';
+  for (let attempt=0;attempt<12;attempt++) {
+    const added = await db.query(insert,[id,randomInt(10000,100000)]);
+    const uid = added.rows[0]?.uid ?? await existing();
+    if (uid != null) return Number(uid);
+  }
+  // Near capacity, try the first available slot instead of relying on luck.
+  for (let attempt=0;attempt<3;attempt++) {
+    const gap = await db.query('SELECT MIN(n) AS uid FROM (SELECT 10000 AS n UNION ALL SELECT uid+1 FROM sun_private.sun_profile_numbers WHERE uid<99999) slots WHERE NOT EXISTS (SELECT 1 FROM sun_private.sun_profile_numbers taken WHERE taken.uid=slots.n)');
+    if (gap.rows[0]?.uid==null) break;
+    const added = await db.query(insert,[id,gap.rows[0].uid]);
+    const uid = added.rows[0]?.uid ?? await existing();
+    if(uid != null) return Number(uid);
+  }
+  throw new Error('No available profile numbers');
+}
+async function profile(db,user) {
+  return { uid: await profileNumber(db,user.id), username: user.username, email: user.email, role: 'user',
     createdAt: new Date(user.created_at).getTime(), subscription: null, hwid: null, hwidBound: false };
 }
 function setCookie(res, value, age) {
@@ -87,7 +109,7 @@ module.exports = async function handler(req, res) {
     if (path === '/launcher') return reply(res,200,{available:false,browserLogin:true});
     if (path === '/me') {
       const user = await sessionUser(db,readCookie(req),'web');
-      return reply(res,200,{user:user ? profile(user) : null});
+      return reply(res,200,{user:user ? await profile(db,user) : null});
     }
     if (path === '/logout') {
       const secret = readCookie(req);
@@ -118,7 +140,7 @@ module.exports = async function handler(req, res) {
           return reply(res,401,{error:'Неверный логин или пароль.'});
       }
       setCookie(res,await createSession(db,user.id,'web'),43200);
-      return reply(res,200,{user:profile(user)});
+      return reply(res,200,{user:await profile(db,user)});
     }
     if (path === '/launcher/start') {
       if (!validHash(b.challenge)) return reply(res,400,{error:'Неверный запрос лаунчера'});
@@ -149,12 +171,12 @@ module.exports = async function handler(req, res) {
       const query = "WITH consumed AS (DELETE FROM sun_private.sun_pairs WHERE id=$1 AND challenge=$2 AND expires>now() AND user_id IS NOT NULL RETURNING user_id), issued AS (INSERT INTO sun_private.sun_sessions SELECT $3,user_id,'desktop',now()+interval '12 hours' FROM consumed RETURNING user_id) SELECT u.* FROM issued JOIN sun_private.sun_users u ON u.id=issued.user_id";
       const user = db.consumePair ? await db.consumePair(b.id,hash(b.secret),hash(secret))
         : (await db.query(query,[b.id,hash(b.secret),hash(secret)])).rows[0];
-      if (user) return reply(res,200,{token:secret,user:profile(user)});
+      if (user) return reply(res,200,{token:secret,user:await profile(db,user)});
       const pending = (await db.query('SELECT 1 FROM sun_private.sun_pairs WHERE id=$1 AND challenge=$2 AND expires>now()',[b.id,hash(b.secret)])).rowCount;
       return reply(res,pending ? 202 : 410,{pending:!!pending});
     }
     const user = await sessionUser(db,req.headers.authorization?.match(/^Bearer ([\w-]+)$/)?.[1],'desktop');
-    return user ? reply(res,200,{user:profile(user)}) : reply(res,401,{error:'Сессия истекла'});
+    return user ? reply(res,200,{user:await profile(db,user)}) : reply(res,401,{error:'Сессия истекла'});
   } catch (error) {
     console.error('Sun Client API:', error.code || error.name);
     return reply(res,503,{error:'Сервер аккаунтов временно недоступен'});
