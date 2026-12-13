@@ -267,6 +267,82 @@ body{min-height:100vh}
 </style>
 
 <link rel="stylesheet" href="/sun-motion.css?v=night2">
+<style>
+html[data-time="dusk"],.theme-pick[data-id="dusk"]{--art:url(/sunset.png);--wash:none;--tint:none;--tile:#0d0d1c;--accent:#ffbf68;--second:#ff8d55}
+html[data-time="dusk"]{--bg:var(--tile);--sun:var(--accent);--sun2:var(--second);}
+html[data-time="night"],.theme-pick[data-id="night"]{--art:url(/midnight.png);--wash:none;--tint:none;--tile:#0b1022;--accent:#9adfff;--second:#8d9bff}
+html[data-time="night"]{--bg:var(--tile);--sun:var(--accent);--sun2:var(--second);}
+html[data-time="aurora"],.theme-pick[data-id="aurora"]{--art:url(/midnight.png);--wash:linear-gradient(115deg,transparent 38%,#00f8b45c 55%,#72ff9e12 65%,#11ffd940 73%,transparent 84%);--tint:hue-rotate(-60deg) saturate(1.18);--tile:#08191d;--accent:#70ffce;--second:#4ccddf}
+html[data-time="aurora"]{--bg:var(--tile);--sun:var(--accent);--sun2:var(--second);--bg2:color-mix(in srgb,var(--tile),var(--accent) 5%);--line:color-mix(in srgb,var(--tile),var(--accent) 23%);--card:color-mix(in srgb,var(--tile),var(--accent) 9%);--mute:color-mix(in srgb,#abaeba,var(--accent) 24%);}
+html[data-time="sakura"],.theme-pick[data-id="sakura"]{--art:url(/sunset.png);--wash:radial-gradient(ellipse at 78% 23%,#ff94c265,transparent 61%);--tint:hue-rotate(-47deg) saturate(1.18);--tile:#21101f;--accent:#ffb2d8;--second:#fd83ac}
+html[data-time="sakura"]{--bg:var(--tile);--sun:var(--accent);--sun2:var(--second);--bg2:color-mix(in srgb,var(--tile),var(--accent) 5%);--line:color-mix(in srgb,var(--tile),var(--accent) 23%);--card:color-mix(in srgb,var(--tile),var(--accent) 9%);--mute:color-mix(in srgb,#abaeba,var(--accent) 24%);}
+html[data-time="ocean"],.theme-pick[data-id="ocean"]{--art:url(/sunset.png);--wash:linear-gradient(#085d9c66,#17bdb638 52%,transparent);--tint:hue-rotate(174deg) saturate(1.18);--tile:#071625;--accent:#67e6ff;--second:#52afff}
+html[data-time="ocean"]{--bg:var(--tile);--sun:var(--accent);--sun2:var(--second);--bg2:color-mix(in srgb,var(--tile),var(--accent) 5%);--line:color-mix(in srgb,var(--tile),var(--accent) 23%);--card:color-mix(in srgb,var(--tile),var(--accent) 9%);--mute:color-mix(in srgb,#abaeba,var(--accent) 24%);}
+html[data-time="lavender"],.theme-pick[data-id="lavender"]{--art:url(/sunset.png);--wash:linear-gradient(135deg,#7743ef44,#f1b5ff30,transparent);--tint:hue-rotate(-109deg) saturate(1.18);--tile:#180f28;--accent:#d4b5ff;--second:#ad8bff}
+html[data-time="lavender"]{--bg:var(--tile);--sun:var(--accent);--sun2:var(--second);--bg2:color-mix(in srgb,var(--tile),var(--accent) 5%);--line:color-mix(in srgb,var(--tile),var(--accent) 23%);--card:color-mix(in srgb,var(--tile),var(--accent) 9%);--mute:color-mix(in srgb,#abaeba,var(--accent) 24%);}
+html[data-time="amber"],.theme-pick[data-id="amber"]{--art:url(/sunset.png);--wash:linear-gradient(160deg,#ffb45952,#ffdb7a24,transparent);--tint:sepia(.62) saturate(1.4);--tile:#1c140e;--accent:#ffdf8b;--second:#eeb25f}
+html[data-time="amber"]{--bg:var(--tile);--sun:var(--accent);--sun2:var(--second);--bg2:color-mix(in srgb,var(--tile),var(--accent) 5%);--line:color-mix(in srgb,var(--tile),var(--accent) 23%);--card:color-mix(in srgb,var(--tile),var(--accent) 9%);--mute:color-mix(in srgb,#abaeba,var(--accent) 24%);}
+html[data-time="forest"],.theme-pick[data-id="forest"]{--art:url(/sunset.png);--wash:linear-gradient(165deg,#09573d66,#e7f88e22,transparent);--tint:hue-rotate(95deg) saturate(1.18);--tile:#0c1915;--accent:#b9ee91;--second:#64d994}
+html[data-time="forest"]{--bg:var(--tile);--sun:var(--accent);--sun2:var(--second);--bg2:color-mix(in srgb,var(--tile),var(--accent) 5%);--line:color-mix(in srgb,var(--tile),var(--accent) 23%);--card:color-mix(in srgb,var(--tile),var(--accent) 9%);--mute:color-mix(in srgb,#abaeba,var(--accent) 24%);}
+html[data-time="ruby"],.theme-pick[data-id="ruby"]{--art:url(/sunset.png);--wash:linear-gradient(180deg,#97062177,#ff251f29,transparent);--tint:hue-rotate(-22deg) saturate(1.18);--tile:#200c17;--accent:#ff97a4;--second:#ff736d}
+html[data-time="ruby"]{--bg:var(--tile);--sun:var(--accent);--sun2:var(--second);--bg2:color-mix(in srgb,var(--tile),var(--accent) 5%);--line:color-mix(in srgb,var(--tile),var(--accent) 23%);--card:color-mix(in srgb,var(--tile),var(--accent) 9%);--mute:color-mix(in srgb,#abaeba,var(--accent) 24%);}
+html[data-time="frost"],.theme-pick[data-id="frost"]{--art:url(/midnight.png);--wash:linear-gradient(165deg,#b8efff77,#aedaff29,transparent);--tint:saturate(.52) brightness(1.4);--tile:#101b29;--accent:#e0f7ff;--second:#91c9f3}
+html[data-time="frost"]{--bg:var(--tile);--sun:var(--accent);--sun2:var(--second);--bg2:color-mix(in srgb,var(--tile),var(--accent) 5%);--line:color-mix(in srgb,var(--tile),var(--accent) 23%);--card:color-mix(in srgb,var(--tile),var(--accent) 9%);--mute:color-mix(in srgb,#abaeba,var(--accent) 24%);}
+html[data-time="cosmos"],.theme-pick[data-id="cosmos"]{--art:url(/midnight.png);--wash:radial-gradient(ellipse at 68% 17%,#db3df776,transparent 57%);--tint:hue-rotate(61deg) saturate(1.18);--tile:#170c25;--accent:#e9a8ff;--second:#bd8aff}
+html[data-time="cosmos"]{--bg:var(--tile);--sun:var(--accent);--sun2:var(--second);--bg2:color-mix(in srgb,var(--tile),var(--accent) 5%);--line:color-mix(in srgb,var(--tile),var(--accent) 23%);--card:color-mix(in srgb,var(--tile),var(--accent) 9%);--mute:color-mix(in srgb,#abaeba,var(--accent) 24%);}
+html[data-time="graphite"],.theme-pick[data-id="graphite"]{--art:url(/midnight.png);--wash:linear-gradient(#dce5ff32,transparent);--tint:grayscale(1) contrast(1.12);--tile:#101116;--accent:#f2f4fc;--second:#a7b6cf}
+html[data-time="graphite"]{--bg:var(--tile);--sun:var(--accent);--sun2:var(--second);--bg2:color-mix(in srgb,var(--tile),var(--accent) 5%);--line:color-mix(in srgb,var(--tile),var(--accent) 23%);--card:color-mix(in srgb,var(--tile),var(--accent) 9%);--mute:color-mix(in srgb,#abaeba,var(--accent) 24%);}
+#time-toggle {gap:9px;min-height:42px;z-index:2}
+#time-toggle svg:last-child{width:14px;color:currentColor}
+html:has(#theme-dialog[open]){overflow:hidden}
+#theme-dialog{width:min(740px,calc(100% - 28px));max-height:86vh;max-height:86dvh;margin:auto;border:1px solid var(--line);border-radius:24px;padding:0;background:var(--bg2);color:var(--fg);box-shadow:0 24px 110px #0009;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+#theme-dialog::backdrop{background:#050611a8;backdrop-filter:blur(9px)}
+.theme-head{display:flex;align-items:center;justify-content:space-between;padding:22px 24px 16px;position:sticky;top:0;background:var(--bg2);z-index:1}
+#theme-heading{margin:0;font:700 clamp(18px,3vw,23px)/1.4 var(--f-display);letter-spacing:-.035em}
+#theme-close,.theme-pick{border:1px solid var(--line);color:inherit;cursor:pointer;background:var(--card);font:500 14px var(--f-body);padding:0}
+#theme-close{border-radius:50%;height:36px;width:36px;display:grid;place-items:center}
+#theme-close:hover{color:var(--sun)}
+#theme-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:4px 24px 24px}
+.theme-pick{border-radius:15px;overflow:hidden;text-align:left;position:relative;background:var(--tile);color:#fff}
+.theme-pick:is(:hover,[aria-pressed=true]){border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.theme-pick:focus-visible{outline-offset:3px;outline-color:var(--accent)}
+.theme-thumb{display:block;position:relative;aspect-ratio:1.92;overflow:hidden}
+.theme-thumb:before,.theme-thumb:after{content:"";position:absolute;inset:0}
+.theme-thumb:before{background:var(--art) 82% 49%/cover;image-rendering:pixelated;filter:var(--tint)}
+.theme-thumb:after,.hero-art .sky-light{background:var(--wash);pointer-events:none}
+.theme-caption{display:flex;gap:7px;align-items:center;padding:11px 12px}
+.theme-caption:before{content:"";width:10px;height:10px;flex:none;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--second))}
+.theme-pick[aria-pressed=true]:after{content:"✓";font:bold 15px/24px var(--f-body);position:absolute;top:7px;right:7px;border-radius:50%;text-align:center;width:24px;background:var(--accent);color:#10121d;box-shadow:0 1px 5px #0005}
+.hero-art{isolation:isolate}
+.hero-art .sky-light{position:absolute;inset:0;z-index:1}
+html[data-landscape=moon] .hero-art:after{opacity:1}
+html[data-time] .hero-art:before,html[data-time] .hero-art:after{filter:var(--tint,none);transition:none}
+html[data-time=frost] .spark{width:4px;height:4px;border-radius:50%}
+html[data-time=sakura] .spark{width:7px;height:4px;border-radius:80% 10%;rotate:30deg}
+html[data-time=cosmos] .spark:nth-child(3n){width:7px;height:7px;clip-path:polygon(50% 0,63% 37%,100% 50%,63% 63%,50% 100%,37% 63%,0 50%,37% 37%)}
+html[data-time] .spark{background:var(--sun);box-shadow:0 0 8px var(--sun)}
+html[data-time] .top{background:color-mix(in srgb,var(--bg) 92%,transparent)}
+html[data-time] .hero{background:var(--bg)}
+html[data-time] .hero h1 span{background-image:linear-gradient(175deg,#fffcf5 2%,var(--sun) 45%,var(--sun2) 94%)}
+html[data-time] .gui.night{--ng:var(--sun)}
+html[data-time] .cta-row .btn-ghost,html[data-time] #time-toggle{background:color-mix(in srgb,var(--bg2) 78%,transparent)}
+html[data-time] #time-toggle:hover{border-color:var(--sun)}
+@media(min-width:761px){html[data-time] .hero:after{background:linear-gradient(0deg,var(--bg),transparent 17%),linear-gradient(90deg,var(--bg),color-mix(in srgb,var(--bg) 88%,transparent) 22%,color-mix(in srgb,var(--bg) 58%,transparent) 40%,transparent 72%)}}
+@media(max-width:680px){#theme-grid{grid-template-columns:repeat(3,minmax(0,1fr));padding:4px 16px 16px;gap:10px}.theme-head{padding:16px}.theme-caption{padding:10px;font-size:13px}}
+@media(max-width:490px){#theme-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.theme-thumb{aspect-ratio:2.35}}
+@media(prefers-reduced-motion:no-preference){#theme-dialog[open]{animation:theme-in .2s ease-out}.theme-pick{transition:border-color .15s,transform .2s}.theme-pick:hover{transform:translateY(-2px)}@keyframes theme-in{from{opacity:0;transform:translateY(9px) scale(.985)}}}
+</style>
+<script>
+const sunThemes=[{"id":"dusk","name":"Закат","bg":"0d0d1c","moon":0},{"id":"night","name":"Ночь","bg":"0b1022","moon":1},{"id":"aurora","name":"Сияние","bg":"08191d","moon":1},{"id":"sakura","name":"Сакура","bg":"21101f","moon":0},{"id":"ocean","name":"Океан","bg":"071625","moon":0},{"id":"lavender","name":"Лаванда","bg":"180f28","moon":0},{"id":"amber","name":"Пески","bg":"1c140e","moon":0},{"id":"forest","name":"Тайга","bg":"0c1915","moon":0},{"id":"ruby","name":"Рубин","bg":"200c17","moon":0},{"id":"frost","name":"Иней","bg":"101b29","moon":1},{"id":"cosmos","name":"Космос","bg":"170c25","moon":1},{"id":"graphite","name":"Графит","bg":"101116","moon":1}];
+function setSunTheme(id){
+  const t=sunThemes.find(item=>item.id===id)||sunThemes[0];
+  const root=document.documentElement;
+  root.dataset.time=t.id;
+  root.dataset.landscape=t.moon?'moon':'sun';
+  document.querySelector('meta[name="theme-color"]').content='#'+t.bg;
+}
+try {setSunTheme(localStorage.getItem('sun.landscape'))}catch{setSunTheme('dusk')}
+</script>
 </head><body>
 <header class="top">
   <div class="wrap top-in">
@@ -287,7 +363,7 @@ body{min-height:100vh}
 <!-- ГЛАВНАЯ -->
 <section class="view" data-view="home">
   <div class="hero">
-    <div class="hero-art" aria-hidden="true"></div>
+    <div class="hero-art" aria-hidden="true"><i class="sky-light"></i></div>
     <div id="fireflies" aria-hidden="true"></div>
     <div class="wrap hero-in">
       <div class="hero-copy">
@@ -300,11 +376,18 @@ body{min-height:100vh}
           <a class="btn btn-ghost" id="dl-hero" href="https://5mnhmd3abr7qx4qm.public.blob.vercel-storage.com/releases/20688b0cfc31/Sun%20Client.exe?download=1" download="Sun Client.exe">Скачать лаунчер</a>
         </div>
       </div>
-      <button id="time-toggle" type="button" aria-label="Ночной режим" aria-pressed="false">
-        <span class="night"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M21 14A9.5 9.5 0 0 1 10 3a9.5 9.5 0 1 0 11 11z"/></svg></span>
-        <span class="day"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0"/></svg></span>
-        <span id="time-name">Ночь</span>
+      <button id="time-toggle" type="button" aria-haspopup="dialog" aria-controls="theme-dialog" aria-expanded="false">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18Z" fill="currentColor"/></svg>
+        <span id="time-name">Закат</span>
+        <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m5 8 5 5 5-5"/></svg>
       </button>
+      <dialog id="theme-dialog" aria-labelledby="theme-heading">
+        <div class="theme-head">
+          <h2 id="theme-heading">Тема сайта</h2>
+          <button type="button" aria-label="Закрыть" id="theme-close"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" stroke="currentColor" stroke-linecap="round" stroke-width="1.8"><path d="m5 5 10 10M15 5 5 15"/></svg></button>
+        </div>
+        <div id="theme-grid"></div>
+      </dialog>
     </div>
   </div>
   <div class="wrap gui-wrap" id="interface">
@@ -1065,17 +1148,44 @@ $('preview-client').onclick = () => {
   $('interface').scrollIntoView({block:'start'});
   $('gui-title').focus({preventScroll:true});
 };
-function switchTime(night){
-  document.documentElement.dataset.time = night ? 'night' : 'dusk';
-  $('time-toggle').setAttribute('aria-pressed',String(night));
-  $('time-name').textContent = night ? 'Закат' : 'Ночь';
+{
+  const trigger=$('time-toggle'), dialog=$('theme-dialog'), grid=$('theme-grid');
+  function reflectTheme(){
+    const current=sunThemes.find(t=>t.id===document.documentElement.dataset.time);
+    $('time-name').textContent=current.name;
+    trigger.setAttribute('aria-label','Выбрать тему. Сейчас '+current.name);
+    for(const choice of grid.children)choice.setAttribute('aria-pressed',String(choice.dataset.id===current.id));
+  }
+  for(const theme of sunThemes){
+    const pick=document.createElement('button');
+    pick.type='button';pick.className='theme-pick';pick.dataset.id=theme.id;
+    pick.append(el('span',{class:'theme-thumb','aria-hidden':'true'}),el('span',{class:'theme-caption'},theme.name));
+    pick.onclick=()=>{
+      setSunTheme(theme.id);
+      try {localStorage.setItem('sun.landscape',theme.id)}catch{}
+      reflectTheme();dialog.close();
+    };
+    grid.append(pick);
+  }
+  reflectTheme();
+  trigger.onclick=()=>{
+    dialog.showModal();
+    trigger.setAttribute('aria-expanded','true');
+    const selected=grid.querySelector('[aria-pressed=true]');
+    selected.focus({preventScroll:true});
+    const box=selected.getBoundingClientRect(),bounds=dialog.getBoundingClientRect();
+    if(box.top<bounds.top+78 || box.bottom>bounds.bottom)dialog.scrollTop+=box.top-bounds.top-86;
+  };
+  $('theme-close').onclick=()=>dialog.close();
+  dialog.onclick=e=>{
+    if(e.target!==dialog)return;
+    const r=dialog.getBoundingClientRect();
+    if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();
+  };
+  dialog.onclose=()=>{trigger.setAttribute('aria-expanded','false');trigger.focus({preventScroll:true})};
+  window.addEventListener('hashchange',()=>{if(dialog.open)dialog.close()});
+  window.addEventListener('storage',e=>{if(e.key==='sun.landscape'){setSunTheme(e.newValue);reflectTheme()}});
 }
-try { switchTime(localStorage.getItem('sun.landscape') === 'night'); } catch {switchTime(false);}
-$('time-toggle').onclick = () => {
-  const night = document.documentElement.dataset.time !== 'night';
-  switchTime(night);
-  try { localStorage.setItem('sun.landscape',night?'night':'dusk'); } catch {}
-};
 for(let i=0;i<33;i++) {
   const spark=el('i',{class:'spark'});
   spark.style.cssText='--x:'+(50+(i*23)%49)+'%;--y:'+(6+(i*17)%80)+'%;--delay:-'+(i*.37)+'s';
