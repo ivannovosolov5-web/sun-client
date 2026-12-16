@@ -242,7 +242,7 @@ async function launcher(db,req,res,download) {
   if(process.env.VERCEL_ENV!=='production')return reply(res,503,{error:'Загрузка временно недоступна.'});
   const row=await release.record(db);
   if(!row)return reply(res,503,{error:'Файл готовится к загрузке.'});
-  if(!download)return reply(res,200,{available:true,browserLogin:true,url:'/api/auth?action=/launcher/download',filename:'Sun Client.exe',sha256:'652199fa0d9759f06028a973ff04ce794d117b24a2143d3004132045c9467ad2'});
+  if(!download)return reply(res,200,{available:true,browserLogin:true,url:'/api/auth?action=/launcher/download',filename:'Sun Client.exe',sha256:release.sha});
   const stream=await release.openRelease(row);
   res.setHeader('Cache-Control','private, no-store');
   res.setHeader('Content-Type','application/octet-stream');
