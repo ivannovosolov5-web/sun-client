@@ -1,3 +1,4 @@
+const community=require('../lib/community');
 const { Pool } = require('pg');
 const { connectTurso } = require('../lib/turso-auth');
 const { createHash, randomBytes, randomInt, scrypt, timingSafeEqual, randomUUID, createPrivateKey, createPublicKey, verify, sign } = require('node:crypto');
@@ -30,7 +31,7 @@ async function postgres() {
   }
   for (const parameter of ['ssl','sslmode','sslcert','sslkey','sslrootcert']) url.searchParams.delete(parameter);
   const pool = new Pool({ connectionString: url.toString(), ssl, max: 2, connectionTimeoutMillis: 7000 });
-  try { await pool.query(schema); return pool; }
+  try { await pool.query(schema); await pool.query(community.schema.join(';')); return pool; }
   catch (error) { await pool.end(); throw error; }
 }
 function database() {
@@ -204,7 +205,7 @@ async function profile(db,user) {
   const until=Number(active?.valid_until || 0);
   const isMedia=process.env.VERCEL_ENV==='production' && await partnerStatus(db,user.id)==='accepted';
   const role=await accountRole(db,user.id);
-  return { uid: await profileNumber(db,user.id), username: user.username, email: user.email, isMedia,role:role==='admin'?'admin':isMedia?'media':'user',
+  return { ...await community.identity(db,user), uid: await profileNumber(db,user.id), username: user.username, email: user.email, isMedia,role:role==='admin'?'admin':isMedia?'media':'user',
     createdAt: new Date(user.created_at).getTime(), subscription: until===253402300799 ? "forever" : until ? until*1000 : null, hwid: null, hwidBound: Boolean(active?.bound) };
 }
 function setCookie(res, value, age) {
@@ -233,6 +234,23 @@ async function limit(db, req, path) {
   }
   return rows[0].attempts <= (path === '/launcher/exchange' ? 45 : 12);
 }
+const release = require('../lib/release');
+async function launcher(db,req,res,download) {
+  const user=await sessionUser(db,readCookie(req),'web');
+  if(!user)return reply(res,401,{error:'Войдите в профиль для скачивания.'});
+  if(!await subscription(db,user.id))return reply(res,403,{error:'Для скачивания нужна активная подписка.'});
+  if(process.env.VERCEL_ENV!=='production')return reply(res,503,{error:'Загрузка временно недоступна.'});
+  const row=await release.record(db);
+  if(!row)return reply(res,503,{error:'Файл готовится к загрузке.'});
+  if(!download)return reply(res,200,{available:true,browserLogin:true,url:'/api/auth?action=/launcher/download',filename:'Sun Client.exe',sha256:'652199fa0d9759f06028a973ff04ce794d117b24a2143d3004132045c9467ad2'});
+  const stream=await release.openRelease(row);
+  res.setHeader('Cache-Control','private, no-store');
+  res.setHeader('Content-Type','application/octet-stream');
+  res.setHeader('Content-Disposition','attachment; filename="Sun Client.exe"');
+  res.setHeader('X-Content-Type-Options','nosniff');
+  await require('node:stream/promises').pipeline(stream,res);
+}
+
 module.exports = async function handler(req, res) {
   res.setHeader('Cache-Control','no-store');
   const path = new URL(req.url, 'http://localhost').searchParams.get('action');
@@ -243,9 +261,9 @@ module.exports = async function handler(req, res) {
     res.setHeader('Content-Type','text/plain; charset=utf-8');
     return res.status(200).send(nonce+'.'+epoch());
   }
-  const websiteWrites = [...panelWrites,'/subscription/redeem','/register','/login','/logout','/launcher/approve','/launcher/ticket'];
+  const websiteWrites = ['/profile/save','/party/change',...panelWrites,'/subscription/redeem','/register','/login','/logout','/launcher/approve','/launcher/ticket'];
   const publicPosts = ['/launcher/play','/launcher/logout','/launcher/start','/launcher/exchange'];
-  if (get ? ![...panelReads,'/me','/launcher','/launcher/session'].includes(path) : req.method !== 'POST' || !websiteWrites.concat(publicPosts).includes(path)) {
+  if (get ? !['/party','/launcher/download',...panelReads,'/me','/launcher','/launcher/session'].includes(path) : req.method !== 'POST' || !websiteWrites.concat(publicPosts).includes(path)) {
     return reply(res,404,{error:'Этот раздел пока недоступен'});
   }
   if (!get && websiteWrites.includes(path)) {
@@ -262,7 +280,15 @@ module.exports = async function handler(req, res) {
     if ((get?panelReads:panelWrites).includes(path)) return await panel(db,req,res,path,b,get);
     if (['/subscription/redeem','/register','/login','/launcher/start','/launcher/exchange','/launcher/ticket'].includes(path) && !await limit(db,req,path))
       return reply(res,429,{error:'Слишком много запросов. Попробуйте позже.'});
-    if (path === '/launcher') return reply(res,200,{available:true,browserLogin:true,url:'https://5mnhmd3abr7qx4qm.public.blob.vercel-storage.com/releases/652199fa0d97/Sun%20Client.exe?download=1',filename:'Sun Client.exe',sha256:'652199fa0d9759f06028a973ff04ce794d117b24a2143d3004132045c9467ad2'});
+    if(path==='/launcher'||path==='/launcher/download')return await launcher(db,req,res,path==='/launcher/download');
+    if(['/party','/party/change','/profile/save'].includes(path)){
+      const user=await sessionUser(db,readCookie(req),'web');
+      if(!user)return reply(res,401,{error:'Войдите в профиль.'});
+      if((path==='/profile/save'||b.action==='invite')&&!await limit(db,req,path+'/'+user.id))
+        return reply(res,429,{error:'Слишком много запросов. Попробуйте позже.'});
+      const [status,result]=await community.community(db,user,path,b);
+      return reply(res,status,result);
+    }
     if (path === '/me') {
       const user = await sessionUser(db,readCookie(req),'web');
       return reply(res,200,{user:user ? await profile(db,user) : null});
@@ -383,6 +409,7 @@ module.exports = async function handler(req, res) {
     return user ? reply(res,200,{user:await profile(db,user)}) : reply(res,401,{error:'Сессия истекла'});
   } catch (error) {
     console.error('Sun Client API:', error.code || error.name);
+    if(res.headersSent||res.destroyed)return res.destroy();
     return reply(res,503,{error:'Сервер аккаунтов временно недоступен'});
   }
 };

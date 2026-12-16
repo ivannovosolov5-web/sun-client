@@ -363,7 +363,30 @@ function setSunTheme(id){
 }
 try {setSunTheme(localStorage.getItem('sun.landscape'))}catch{setSunTheme('dusk')}
 </script>
-</head><body>
+<style>.identity,.photo-tools,.friend-row,.invite-line,.party-heading,.party-buttons{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.identity{padding:24px;border:1px solid var(--line);border-radius:22px;background:radial-gradient(ellipse at top left,color-mix(in srgb,var(--sun) 16%,transparent),transparent 75%),var(--card)}
+.identity-title,.friend-text,.invite-line input{flex:1 1 130px;min-width:0;overflow-wrap:anywhere}
+.identity h2{font-size:clamp(22px,4vw,32px);margin:0;letter-spacing:-.04em}
+.portrait{display:grid;place-items:center;overflow:hidden;width:76px;aspect-ratio:1;border-radius:50%;font:800 30px var(--f-body);color:var(--sun);background:var(--bg);box-shadow:0 0 0 2px var(--sun);border:3px solid var(--card)}
+.portrait img{width:100%;height:100%;object-fit:cover}
+#handle,.quiet{cursor:pointer;font:600 14px var(--f-body);color:var(--sun);border:0;background:none;padding:6px 0}
+#handle{overflow-wrap:anywhere;text-align:left}
+#handle:after{content:' ⧉';opacity:.7}
+.quiet:hover,#handle:hover{text-decoration:underline}
+#main-handle,.friend-text small{color:var(--mute)}
+#inbox-count{display:inline-block;border-radius:12px;background:var(--sun);color:#151117;padding:1px 7px;font-size:12px}
+.party-heading{justify-content:space-between;margin:26px 0 12px}
+.party-group{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:14px}
+.party-group h4{margin:0 0 10px;font:700 15px var(--f-body)}
+.friend-row{padding:14px 0;border-top:1px solid var(--line)}
+.friend-row:last-child{padding-bottom:0}
+.friend-text small{display:block;font-size:14px}
+.friend-row .portrait{width:46px;font-size:18px}
+.friend-row .btn,.identity .btn,.photo-tools .btn{padding:10px 15px;font-size:14px}
+.photo-tools{margin:10px 0}
+#me [hidden]{display:none!important}
+@media(max-width:540px){.identity{padding:18px}.identity .btn,.invite-line .btn,.party-buttons{width:100%}.party-buttons>*{flex:1}.portrait{width:58px}.friend-row{gap:10px}}
+</style></head><body>
 <header class="top">
   <div class="wrap top-in">
     <a class="logo" href="#home" aria-label="Sun Client"><i class="logo-sun"></i>SUN<span>CLIENT</span></a>
@@ -393,7 +416,7 @@ try {setSunTheme(localStorage.getItem('sun.landscape'))}catch{setSunTheme('dusk'
         <div class="cta-row">
           <a class="btn btn-sun" href="#pricing">Тарифы <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
           <button type="button" class="btn btn-ghost" id="preview-client"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v14H3zM3 9h18M10 9v10"/></svg> Меню клиента</button>
-          <a class="btn btn-ghost" id="dl-hero" href="https://5mnhmd3abr7qx4qm.public.blob.vercel-storage.com/releases/652199fa0d97/Sun%20Client.exe?download=1" download="Sun Client.exe">Скачать лаунчер</a>
+          <a class="btn btn-ghost" id="dl-hero" href="#profile">Скачать лаунчер</a>
         </div>
       </div>
       <button id="time-toggle" type="button" aria-haspopup="dialog" aria-controls="theme-dialog" aria-expanded="false">
@@ -552,10 +575,44 @@ try {setSunTheme(localStorage.getItem('sun.landscape'))}catch{setSunTheme('dusk'
     <!-- залогинен -->
     <div id="me" hidden>
       <p class="eyebrow">Личный кабинет</p>
-      <div class="me-head">
-        <h2 id="me-name"></h2>
-        <span class="role" id="me-role"></span>
+      <div class="identity">
+        <div id="portrait"></div>
+        <div class="identity-title"><div class="me-head"><h2 id="me-name"></h2><span class="role" id="me-role"></span></div>
+          <button type="button" id="handle" title="Скопировать юзернейм"></button>
+        </div>
+        <button class="btn btn-ghost" id="edit-profile" aria-expanded="false" aria-controls="edit-card">Изменить</button>
       </div>
+      <form class="card form" id="edit-card" hidden>
+        <h3>Редактировать профиль</h3>
+        <div class="photo-tools">
+          <div id="preview-photo"></div>
+          <button type="button" class="btn btn-ghost" id="choose-photo">Выбрать фото</button>
+          <input type="file" id="photo-file" accept="image/jpeg,image/png,image/webp" hidden>
+          <button type="button" class="quiet" id="drop-photo">Убрать фото</button>
+        </div>
+        <label for="nickname">Отображаемое имя</label>
+        <input id="nickname" maxlength="24" required autocomplete="off">
+        <label for="main-handle">Основной юзернейм</label>
+        <input id="main-handle" readonly>
+        <p class="sub small">По этому юзернейму вас добавляют в друзья и выдают подписку. Он остаётся постоянным.</p>
+        <p class="msg" role="status" id="edit-status"></p>
+        <div class="photo-tools"><button class="btn btn-sun" id="save-profile">Сохранить</button><button type="button" id="cancel-edit" class="quiet">Отмена</button></div>
+      </form>
+      <div class="tabs" id="account-tabs">
+        <button class="on" id="show-account" aria-pressed="true" aria-controls="account-view">Профиль</button>
+        <button id="show-party" aria-pressed="false" aria-controls="party-view">Party <span id="inbox-count" hidden></span></button>
+      </div>
+      <div id="party-view" hidden>
+        <form id="friend-form" class="card form">
+          <h3>Добавить друга</h3>
+          <label for="friend-name">Основной юзернейм</label>
+          <div class="invite-line"><input id="friend-name" required maxlength="21" autocomplete="off" placeholder="@username"><button class="btn btn-sun">Отправить заявку</button></div>
+          <p id="party-msg" class="msg" role="status"></p>
+        </form>
+        <div class="party-heading"><h3>Моя Party</h3><button class="quiet" id="party-refresh">Обновить</button></div>
+        <div id="party-list"></div>
+      </div>
+      <div id="account-view">
       <div class="card form" id="desktop-panel">
         <h3>Вход в лаунчер</h3>
         <p id="desktop-hint" class="sub small">В лаунчере нажмите «Войти через сайт». Здесь появится кнопка подтверждения.</p>
@@ -578,7 +635,7 @@ try {setSunTheme(localStorage.getItem('sun.landscape'))}catch{setSunTheme('dusk'
         <p class="sub small">Вставьте ключ Sun Client, чтобы активировать подписку на текущем аккаунте.</p>
         <label for="sub-code">Лицензия</label>
         <input type="password" id="sub-code" autocomplete="off" maxlength="1024" placeholder="SUN-… или SUN1.…">
-        <a class="btn btn-ghost" id="profile-launcher" href="https://5mnhmd3abr7qx4qm.public.blob.vercel-storage.com/releases/652199fa0d97/Sun%20Client.exe?download=1" download="Sun Client.exe" title="Sun Client 1.0.3 для Windows x64 · 181 МБ">
+        <a class="btn btn-ghost" id="profile-launcher" href="#profile" title="Sun Client 1.0.3 для Windows x64 · 181 МБ">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
           Скачать лаунчер
         </a>
@@ -586,6 +643,7 @@ try {setSunTheme(localStorage.getItem('sun.landscape'))}catch{setSunTheme('dusk'
         <p class="msg" role="status" id="sub-msg"></p>
       </form>
       <button class="btn btn-ghost" id="logout" type="button">Выйти из аккаунта</button>
+      </div>
     </div>
   </div>
 </section>
@@ -615,8 +673,8 @@ try {setSunTheme(localStorage.getItem('sun.landscape'))}catch{setSunTheme('dusk'
 
       <form class="card form" id="grant-form" novalidate>
         <h3>Выдать подписку</h3>
-        <label for="g-user">UID из профиля покупателя</label>
-        <input id="g-user" type="text" autocomplete="off" inputmode="numeric" maxlength="5" placeholder="12345">
+        <label for="g-user">Юзернейм или UID покупателя</label>
+        <input id="g-user" type="text" autocomplete="off" maxlength="21" placeholder="@username или 12345">
         <label for="g-days">Количество дней</label>
         <input id="g-days" type="number" min="1" max="3650" inputmode="numeric" value="30">
         <p class="msg" id="g-msg" role="status"></p>
@@ -898,6 +956,126 @@ $('burger').addEventListener('click', () => {
 });
 
 /* ---------- сессия ---------- */
+let draftPhoto='',photoVersion=0,partyVersion=0;
+function portrait(user){
+  return el('div',{class:'portrait'},user.avatar?el('img',{src:user.avatar,alt:''}):Array.from(user.displayName||user.username)[0].toUpperCase());
+}
+function paintIdentity(){
+  $('nav-profile').textContent=me?me.displayName||me.username:'Войти';
+  if(!me)return;
+  $('me-name').textContent=me.displayName||me.username;
+  $('handle').textContent='@'+me.username;
+  $('portrait').replaceChildren(portrait(me));
+}
+function downloads(){
+  const active=me&&(me.subscription==='forever'||me.subscription>Date.now());
+  for(const a of [$('dl-hero'),$('profile-launcher')]){
+    a.href=active?'/api/auth?action=/launcher/download':me?'#pricing':'#profile';
+    a.textContent=active?'Скачать лаунчер':me?'Выбрать подписку':'Войти для скачивания';
+    a.title=active?'Windows x64':'Для скачивания нужна активная подписка';
+  }
+}
+function edit(open){
+  ++photoVersion;
+  $('edit-card').hidden=!open;
+  $('edit-profile').setAttribute('aria-expanded',String(open));
+  $('edit-status').textContent='';
+  $('save-profile').disabled=false;
+  $('photo-file').value='';
+  draftPhoto=open?me.avatar||'':'';
+  $('nickname').value=open?me.displayName||me.username:'';
+  $('main-handle').value=open?'@'+me.username:'';
+  $('preview-photo').replaceChildren(...(open?[portrait(me)]:[]));
+  if(open)$('nickname').focus();
+}
+$('handle').onclick=async()=>{try{await navigator.clipboard.writeText(me.username);toast('Юзернейм скопирован')}catch{toast('@'+me.username)}};
+$('edit-profile').onclick=()=>edit($('edit-card').hidden);
+$('cancel-edit').onclick=()=>edit(false);
+$('choose-photo').onclick=()=>$('photo-file').click();
+$('drop-photo').onclick=()=>{
+  ++photoVersion;draftPhoto='';$('photo-file').value='';$('save-profile').disabled=false;
+  $('preview-photo').replaceChildren(portrait({...me,avatar:''}));say($('edit-status'),'');
+};
+$('photo-file').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  const v=++photoVersion;
+  $('save-profile').disabled=true;
+  try{
+    if(f.size>5242880||!['image/png','image/jpeg','image/webp'].includes(f.type))throw Error();
+    const img=await createImageBitmap(f);
+    try{
+      if(v!==photoVersion)return;
+      const c=document.createElement('canvas'),side=Math.min(img.width,img.height);
+      c.width=c.height=144;
+      c.getContext('2d').drawImage(img,(img.width-side)/2,(img.height-side)/2,side,side,0,0,144,144);
+      draftPhoto=c.toDataURL('image/jpeg',.82);
+      $('preview-photo').replaceChildren(portrait({...me,avatar:draftPhoto}));say($('edit-status'),'');
+    }finally{img.close()}
+  }catch{if(v===photoVersion)say($('edit-status'),'Выберите JPG, PNG или WebP до 5 МБ.','err')}
+  finally{if(v===photoVersion)$('save-profile').disabled=false}
+};
+$('edit-card').onsubmit=async e=>{
+  e.preventDefault();const user=me;
+  if($('save-profile').disabled)return;
+  $('save-profile').disabled=true;
+  try{
+    const p=await api('/api/profile/save',{displayName:$('nickname').value,avatar:draftPhoto});
+    if(user!==me)return;
+    Object.assign(me,p);paintIdentity();edit(false);toast('Профиль сохранён');
+  }catch(err){if(user===me)say($('edit-status'),err.message,'err')}
+  finally{if(user===me)$('save-profile').disabled=false}
+};
+function partyTab(open){
+  $('party-view').hidden=!open;$('account-view').hidden=open;
+  for(const [id,on] of [['show-party',open],['show-account',!open]]){
+    $(id).classList.toggle('on',on);$(id).setAttribute('aria-pressed',String(on));
+  }
+  if(open)refreshParty();
+}
+$('show-party').onclick=()=>partyTab(true);
+$('show-account').onclick=()=>partyTab(false);
+$('party-refresh').onclick=()=>{say($('party-msg'),'');refreshParty()};
+function friendRow(person,group){
+  const buttons=el('div',{class:'party-buttons'});
+  const choices=group==='incoming'?[['accept','Принять'],['decline','Отклонить']]:group==='outgoing'?[['cancel','Отменить']]:[['remove','Удалить']];
+  for(const [action,label] of choices){
+    const btn=el('button',{type:'button',class:action==='accept'?'btn btn-sun':'btn btn-ghost'},label);
+    btn.onclick=()=>{if(action!=='remove'||confirm('Удалить @'+person.username+' из друзей?'))partyAction(action,person.username,btn)};
+    buttons.append(btn);
+  }
+  return el('div',{class:'friend-row'},portrait(person),el('div',{class:'friend-text'},el('strong',{},person.displayName),el('small',{},'@'+person.username)),buttons);
+}
+async function refreshParty(){
+  const v=++partyVersion;
+  try{
+    const data=await api('/api/party');
+    if(v!==partyVersion)return;
+    $('inbox-count').textContent=data.incoming.length;$('inbox-count').hidden=!data.incoming.length;
+    const sections=[];
+    for(const [key,title,empty] of [['incoming','Входящие','Нет новых заявок'],['friends','Друзья','Добавьте первого друга по @username'],['outgoing','Исходящие','Нет отправленных заявок']]){
+      const list=data[key];
+      sections.push(el('section',{class:'party-group'},el('h4',{},title+' · '+list.length),...(list.length?list.map(p=>friendRow(p,key)):[el('p',{class:'sub small'},empty)])));
+    }
+    $('party-list').replaceChildren(...sections);
+  }catch(err){if(v===partyVersion)say($('party-msg'),err.message,'err')}
+}
+async function partyAction(action,username,btn){
+  const user=me;btn.disabled=true;say($('party-msg'),'');
+  try{
+    await api('/api/party/change',{action,username});
+    if(user!==me)return;
+    if(action==='invite')$('friend-name').value='';
+    say($('party-msg'),({invite:'Заявка отправлена',accept:'Друг добавлен',decline:'Заявка отклонена',cancel:'Заявка отменена',remove:'Друг удалён'})[action],'ok');
+  }catch(err){if(user===me)say($('party-msg'),err.message,'err')}
+  finally{btn.disabled=false;if(user===me)await refreshParty()}
+}
+$('friend-form').onsubmit=e=>{e.preventDefault();partyAction('invite',$('friend-name').value,e.submitter)};
+function resetAccount(){
+  ++partyVersion;partyTab(false);edit(false);$('party-list').replaceChildren();$('friend-form').reset();
+  $('inbox-count').hidden=true;say($('party-msg'),'');paintIdentity();downloads();
+}
+window.addEventListener('focus',()=>{downloads();if(me&&!$('me').hidden&&!$('party-view').hidden)refreshParty()});
+
 function applyUser(u) {
   $('sub-form').reset();say($('sub-msg'),'');
   clearDesktop();
@@ -908,7 +1086,7 @@ function applyUser(u) {
   }
   me = u;
   $('nav-admin').hidden = !(u && u.role === 'admin');
-  $('nav-profile').textContent = u ? u.username : 'Войти';
+  resetAccount();
 }
 async function loadMe() {
   try { applyUser((await api('/api/me')).user); } catch (e) { applyUser(null); say($('l-msg'),e.message,'err'); }
@@ -919,7 +1097,7 @@ function renderProfile() {
   setDesktopHint();
   $('auth').hidden = !!me; $('me').hidden = !me;
   if (!me) return;
-  $('me-name').textContent = me.username;
+  paintIdentity(); downloads(); if(desktopRequest())partyTab(false); refreshParty();
   const r = $('me-role'); r.textContent = ROLE_NAMES[me.role]; r.className = 'role ' + me.role;
   $('me-uid').textContent = me.uid;
   const sub=me.subscription;
@@ -1117,10 +1295,11 @@ $('copy-key').addEventListener('click', () => copy($('new-key').textContent));
 $('grant-form').addEventListener('submit', async (e) => {
   e.preventDefault(); const btn = e.submitter, m = $('g-msg'); say(m, ''); busy(btn, true);
   try {
-    const uid = $('g-user').value.trim();
-    if (!/^[1-9][0-9]{4}$/.test(uid)) throw new Error('Введите пятизначный UID.');
-    const r = await api('/api/admin/grant', { uid: Number(uid), days: Number($('g-days').value) });
-    say(m, `Подписка выдана пользователю ${r.username} (UID ${uid})`, 'ok');
+    const value=$('g-user').value.trim();
+    const target=/^[1-9][0-9]{4}$/.test(value)?{uid:Number(value)}:{username:value.replace(/^@/,'')};
+    if(target.username!==undefined&&!/^[\p{L}\p{N}_-]{3,20}$/u.test(target.username))throw Error('Введите @username или UID.');
+    const r = await api('/api/admin/grant', { ...target, days: Number($('g-days').value) });
+    say(m,'Подписка выдана @'+r.username,'ok');
     if(me?.username===r.username) await loadMe();
   }
   catch (err) { say(m, err.message, 'err'); }

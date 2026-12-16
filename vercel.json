@@ -1,0 +1,9 @@
+{
+  "buildCommand": "node migrate.cjs",
+  "outputDirectory": ".",
+  "functions": {
+    "api/auth.js": {
+      "maxDuration": 60
+    }
+  }
+}
