@@ -2,7 +2,6 @@
   "name": "sun-client",
   "private": true,
   "dependencies": {
-    "@vercel/blob": "latest",
     "pg": "8.23.1",
     "@libsql/client": "0.18.0"
   }
