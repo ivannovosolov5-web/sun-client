@@ -3,6 +3,5 @@
     "api/auth.js": {
       "maxDuration": 60
     }
-  },
-  "buildCommand": "node migrate.cjs"
+  }
 }
