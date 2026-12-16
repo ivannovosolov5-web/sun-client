@@ -5,31 +5,25 @@ async function main(){
   const {Pool}=require('pg');
   const {createHash,createCipheriv,randomBytes}=require('node:crypto');
   const {sha,size,iv,openRelease,record}=require('./lib/release');
-  const {put}=await import('@vercel/blob');
+  const {del}=await import('@vercel/blob');
   const {Readable}=require('node:stream');
   const db=await postgres();
   try{
     await db.query('CREATE TABLE IF NOT EXISTS sun_private.sun_downloads(digest text PRIMARY KEY,location text NOT NULL,material text NOT NULL,bytes integer NOT NULL)');
     let row=await record(db);
-    if(!row){
-      const response=await fetch(sourceURL,{redirect:'error'});
-      if(!response.ok)throw Error('Cannot read original release '+response.status);
-      const data=Buffer.from(await response.arrayBuffer());
-      if(createHash('sha256').update(data).digest('hex')!==sha)throw Error('Original checksum mismatch');
-      const key=randomBytes(32);
-      function* frames(){
-        for(let offset=0;offset<data.length;offset+=size){
-          const cipher=createCipheriv('aes-256-gcm',key,iv(offset/size));
-          yield Buffer.concat([cipher.update(data.subarray(offset,offset+size)),cipher.final(),cipher.getAuthTag()]);
-        }
-      }
-      const blob=await put('protected/'+sha+'.bin',Readable.from(frames()),{access:'public',addRandomSuffix:true,multipart:true,contentType:'application/octet-stream'});
-      row={location:blob.url,material:key.toString('hex'),bytes:data.length};
-    }
+    if(!row)throw Error('No protected release');
     let total=0;
     for await(const part of await openRelease(row))total+=part.length;
     if(total!==row.bytes)throw Error('Size mismatch');
-    await db.query('INSERT INTO sun_private.sun_downloads VALUES ($1,$2,$3,$4) ON CONFLICT(digest) DO NOTHING',[sha,row.location,row.material,total]);
+    const old=await fetch(sourceURL,{redirect:'error',cache:'no-store'});
+    if(old.status===200){
+      const original=Buffer.from(await old.arrayBuffer());
+      if(createHash('sha256').update(original).digest('hex')!==sha)throw Error('Unexpected public file');
+      await del(sourceURL);
+      console.log('Retired original public release');
+    }else if(old.status!==404)throw Error('Unexpected status '+old.status);
+    const check=await fetch(sourceURL+'?download=1',{method:'HEAD',cache:'no-store'});
+    console.log('Old release HTTP status',check.status);
     console.log('Verified encrypted release SHA256',sha,'bytes',total);
   }finally{await db.end()}
   async function postgres() {
