@@ -448,7 +448,7 @@ try {setSunTheme(localStorage.getItem('sun.landscape'))}catch{setSunTheme('dusk'
   <div class="wrap page">
     <p class="eyebrow">Тарифы</p>
     <h2>Выберите срок подписки</h2>
-    <p class="sub">Выберите срок и способ оплаты. Ключ SUN- активируется в профиле и привязывается к устройству при запуске игры.</p>
+    <p class="sub">После проверки оплаты продавец начислит дни на ваш UID. При первом запуске подписка закрепится за одним компьютером.</p>
     <div class="plans" id="plans"></div>
     <div id="services"></div>
     <div class="support card"><div><h3>Остались вопросы?</h3><p class="sub small">Пишите в Telegram, отвечаем лично.</p></div><a class="btn btn-ghost" href="https://t.me/DeathTik" target="_blank" rel="noopener noreferrer">Написать @DeathTik</a></div>
@@ -574,6 +574,7 @@ try {setSunTheme(localStorage.getItem('sun.landscape'))}catch{setSunTheme('dusk'
       <form class="card form" id="sub-form">
         <h3>Подписка</h3>
         <p id="sub-state" role="status"></p>
+        <p id="device-state"></p>
         <p class="sub small">Вставьте ключ Sun Client, чтобы активировать подписку на текущем аккаунте.</p>
         <label for="sub-code">Лицензия</label>
         <input type="password" id="sub-code" autocomplete="off" maxlength="1024" placeholder="SUN-… или SUN1.…">
@@ -614,8 +615,8 @@ try {setSunTheme(localStorage.getItem('sun.landscape'))}catch{setSunTheme('dusk'
 
       <form class="card form" id="grant-form" novalidate>
         <h3>Выдать подписку</h3>
-        <label for="g-user">Юзернейм из профиля</label>
-        <input id="g-user" type="text" autocomplete="off" maxlength="20">
+        <label for="g-user">UID из профиля покупателя</label>
+        <input id="g-user" type="text" autocomplete="off" inputmode="numeric" maxlength="5" placeholder="12345">
         <label for="g-days">Количество дней</label>
         <input id="g-days" type="number" min="1" max="3650" inputmode="numeric" value="30">
         <p class="msg" id="g-msg" role="status"></p>
@@ -831,8 +832,8 @@ function openPay(item) {
   $('pay-title').textContent = `${item.name} · ${item.rub} ₽`;
   $('pay-note').textContent = isReset
     ? 'После оплаты напишите свой юзернейм в Telegram, и мы сбросим HWID в течение дня.'
-    : (me ? `После оплаты активируйте полученный ключ в профиле «${me.username}».`
-          : 'После оплаты войдите в аккаунт и активируйте полученный ключ в профиле.');
+    : (me ? `После оплаты отправьте продавцу UID ${me.uid}. Подписка появится в профиле «${me.username}» после проверки платежа.`
+          : 'Войдите на сайт и отправьте продавцу UID из профиля вместе с подтверждением оплаты.');
   const who = me ? ` Мой юзернейм: ${me.username}, UID: ${me.uid}.` : '';
   const tg = (text) => `https://t.me/${TG_USER}?text=${encodeURIComponent(text + who)}`;
   $('pay-stars').textContent = `Звёздами Telegram · ${item.rub} ₽`;
@@ -842,7 +843,7 @@ function openPay(item) {
   $('pay-cardpanel').hidden = true; $('pay-card').setAttribute('aria-expanded', 'false');
   $('pay-sum').textContent = `Сумма к оплате: ${item.uah} ₴`;
   $('pay-cardnum').textContent = UA_CARD;
-  $('pay-step3').textContent = `Напишите в Telegram @${TG_USER}: отправьте чек и ваш юзернейм на сайте${me ? ' (ваш: ' + me.username + ')' : ''}.`;
+  $('pay-step3').textContent = `Отправьте в Telegram @${TG_USER} чек и UID из профиля${me ? ' (' + me.uid + ')' : ''}.`;
   $('pay-card-tg').href = tg(`Здравствуйте! Оплатил(а) картой Украины: ${item.name} (${item.uah} ₴). Чек прикладываю.`);
   $('pay').hidden = false;
   $('pay-x').focus();
@@ -925,6 +926,7 @@ function renderProfile() {
   $('sub-state').textContent = sub==='forever' ? 'Активна бессрочно' :
     sub && sub>Date.now() ? 'Активна до '+new Date(sub).toLocaleString('ru-RU') : 'Нет подписки';
   $('sub-state').style.color = sub && (sub==='forever'||sub>Date.now())?'var(--sun)':'var(--mute)';
+  $('device-state').textContent = !sub ? '' : me.hwidBound ? 'Устройство привязано' : 'Устройство привяжется при первом запуске игры';
   $('me-email').textContent = me.email;
   $('desktop-issue').hidden = !desktopRequest();
   $('desktop-hint').textContent = desktopRequest()
@@ -1114,7 +1116,13 @@ $('gen-key').addEventListener('click', async (e) => {
 $('copy-key').addEventListener('click', () => copy($('new-key').textContent));
 $('grant-form').addEventListener('submit', async (e) => {
   e.preventDefault(); const btn = e.submitter, m = $('g-msg'); say(m, ''); busy(btn, true);
-  try { const r = await api('/api/admin/grant', { username: $('g-user').value, days: Number($('g-days').value) }); say(m, `Подписка выдана: ${r.username}`, 'ok'); if(me?.username===r.username) await loadMe(); }
+  try {
+    const uid = $('g-user').value.trim();
+    if (!/^[1-9][0-9]{4}$/.test(uid)) throw new Error('Введите пятизначный UID.');
+    const r = await api('/api/admin/grant', { uid: Number(uid), days: Number($('g-days').value) });
+    say(m, `Подписка выдана пользователю ${r.username} (UID ${uid})`, 'ok');
+    if(me?.username===r.username) await loadMe();
+  }
   catch (err) { say(m, err.message, 'err'); }
   busy(btn, false);
 });

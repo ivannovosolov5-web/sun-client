@@ -147,7 +147,11 @@ async function panel(db,req,res,path,b,get){
     return ok({key,days:b.days});
   }
   if(path==='/admin/grant'||path==='/admin/hwid-reset'){
-    const target=(await rows('SELECT id,username FROM sun_private.sun_users WHERE username_key=$1',[field('username',20).toLowerCase()]))[0];
+    const byUid=path==='/admin/grant' && Object.hasOwn(b,'uid');
+    if(byUid && (!Number.isInteger(b.uid)||b.uid<10000||b.uid>99999))return error(400,'Введите пятизначный UID.');
+    const target=byUid
+      ? (await rows('SELECT u.id,u.username FROM sun_private.sun_users u JOIN sun_private.sun_profile_numbers p ON p.user_id=u.id WHERE p.uid=$1',[b.uid]))[0]
+      : (await rows('SELECT id,username FROM sun_private.sun_users WHERE username_key=$1',[field('username',20).toLowerCase()]))[0];
     if(!target)return error(404,'Пользователь не найден.');
     if(path==='/admin/grant'){
       if(!Number.isInteger(b.days)||b.days<1||b.days>3650)return error(400,'Введите от 1 до 3650 дней.');
@@ -196,11 +200,12 @@ async function accountRole(db,userId) {
   return result.rows.length ? 'admin' : 'user';
 }
 async function profile(db,user) {
-  const until=await subscription(db,user.id);
+  const active=(await db.query("SELECT valid_until,device<>'' AS bound FROM sun_private.sun_subscriptions WHERE user_id=$1 AND revoked=0 AND valid_until>$2 ORDER BY valid_until DESC LIMIT 1",[user.id,epoch()])).rows[0];
+  const until=Number(active?.valid_until || 0);
   const isMedia=process.env.VERCEL_ENV==='production' && await partnerStatus(db,user.id)==='accepted';
   const role=await accountRole(db,user.id);
   return { uid: await profileNumber(db,user.id), username: user.username, email: user.email, isMedia,role:role==='admin'?'admin':isMedia?'media':'user',
-    createdAt: new Date(user.created_at).getTime(), subscription: until===253402300799 ? "forever" : until ? until*1000 : null, hwid: null, hwidBound: false };
+    createdAt: new Date(user.created_at).getTime(), subscription: until===253402300799 ? "forever" : until ? until*1000 : null, hwid: null, hwidBound: Boolean(active?.bound) };
 }
 function setCookie(res, value, age) {
   res.setHeader('Set-Cookie', cookieName + '=' + value + '; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=' + age);
