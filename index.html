@@ -353,7 +353,7 @@ html[data-time] #time-toggle:hover{border-color:var(--sun)}
 @media(prefers-reduced-motion:no-preference){#theme-dialog[open]{animation:theme-in .2s ease-out}.theme-pick{transition:border-color .15s,transform .2s}.theme-pick:hover{transform:translateY(-2px)}@keyframes theme-in{from{opacity:0;transform:translateY(9px) scale(.985)}}}
 </style>
 <script>
-const sunThemes=[{"id":"dusk","name":"Закат","bg":"0d0d1c","moon":0},{"id":"night","name":"Ночь","bg":"0b1022","moon":1},{"id":"aurora","name":"Сияние","bg":"08191d","moon":1},{"id":"sakura","name":"Сакура","bg":"21101f","moon":0},{"id":"ocean","name":"Океан","bg":"071625","moon":0},{"id":"lavender","name":"Лаванда","bg":"180f28","moon":0},{"id":"amber","name":"Пески","bg":"1c140e","moon":0},{"id":"forest","name":"Тайга","bg":"0c1915","moon":0},{"id":"ruby","name":"Рубин","bg":"200c17","moon":0},{"id":"frost","name":"Иней","bg":"101b29","moon":1},{"id":"cosmos","name":"Космос","bg":"170c25","moon":1},{"id":"graphite","name":"Графит","bg":"101116","moon":1}];
+const sunThemes=[{"id":"dusk","name":"Закат","bg":"101012","moon":0},{"id":"night","name":"Ночь","bg":"0b1022","moon":1},{"id":"aurora","name":"Сияние","bg":"08191d","moon":1},{"id":"sakura","name":"Сакура","bg":"21101f","moon":0},{"id":"ocean","name":"Океан","bg":"071625","moon":0},{"id":"lavender","name":"Лаванда","bg":"180f28","moon":0},{"id":"amber","name":"Пески","bg":"1c140e","moon":0},{"id":"forest","name":"Тайга","bg":"0c1915","moon":0},{"id":"ruby","name":"Рубин","bg":"200c17","moon":0},{"id":"frost","name":"Иней","bg":"101b29","moon":1},{"id":"cosmos","name":"Космос","bg":"170c25","moon":1},{"id":"graphite","name":"Графит","bg":"101116","moon":1}];
 function setSunTheme(id){
   const t=sunThemes.find(item=>item.id===id)||sunThemes[0];
   const root=document.documentElement;
@@ -386,14 +386,14 @@ try {setSunTheme(localStorage.getItem('sun.landscape'))}catch{setSunTheme('dusk'
 .photo-tools{margin:10px 0}
 #me [hidden]{display:none!important}
 @media(max-width:540px){.identity{padding:18px}.identity .btn,.invite-line .btn,.party-buttons{width:100%}.party-buttons>*{flex:1}.portrait{width:58px}.friend-row{gap:10px}}
-</style></head><body>
+</style><link rel="stylesheet" href="/horizon.css?v=1"><link rel="preload" as="image" href="/horizon.jpg"></head><body>
 <header class="top">
   <div class="wrap top-in">
-    <a class="logo" href="#home" aria-label="Sun Client"><i class="logo-sun"></i>SUN<span>CLIENT</span></a>
+    <a class="logo" href="#home" aria-label="Sun Client"><svg class="sunrise" viewBox="0 0 40 40" fill="currentColor" aria-hidden="true"><path d="M2 23a18 18 0 1 1 36 0H2Zm1 3h34l-3 4H6Zm6 7h22l-5 4H14Z"/></svg>SUN<span>CLIENT</span></a>
     <button class="burger" id="burger" aria-label="Меню" aria-expanded="false"><b></b><b></b></button>
     <nav id="nav" class="nav">
       <a href="#home" data-r="home">Главная</a>
-      <a href="#pricing" data-r="pricing">Купить</a>
+      <a href="#pricing" data-r="pricing">Тарифы</a>
       <a href="#partner" data-r="partner">Партнёрство</a>
       <a href="https://t.me/DeathTik" target="_blank" rel="noopener noreferrer">Связь</a>
       <a href="#admin" data-r="admin" id="nav-admin" hidden>Админ-панель</a>
@@ -406,18 +406,18 @@ try {setSunTheme(localStorage.getItem('sun.landscape'))}catch{setSunTheme('dusk'
 <!-- ГЛАВНАЯ -->
 <section class="view" data-view="home">
   <div class="hero">
-    <div class="hero-art" aria-hidden="true"><i class="sky-light"></i></div>
+    <div class="hero-art" aria-hidden="true"><img class="horizon" src="/horizon.jpg" width="1536" height="1024" alt="" fetchpriority="high"><i class="sky-light"></i></div>
     <div id="fireflies" aria-hidden="true"></div>
     <div class="wrap hero-in">
       <div class="hero-copy">
-        <p class="eyebrow">Minecraft Java 1.21.11 &nbsp; / &nbsp; Fabric</p>
+        <p class="eyebrow">Minecraft Java 1.21.11 <b>×</b> Fabric</p>
         <h1>SUN<br> <span>CLIENT</span></h1>
-        <p class="lead">Sun Client — лаунчер для Minecraft Java. Настройте интерфейс, выберите модули и запустите игру из одного окна.</p>
+        <p class="lead">Соберите свой интерфейс Minecraft. Выберите модули, настройте HUD и запустите игру через Sun Client.</p>
         <div class="cta-row">
-          <a class="btn btn-sun" href="#pricing">Тарифы <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
-          <button type="button" class="btn btn-ghost" id="preview-client"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v14H3zM3 9h18M10 9v10"/></svg> Меню клиента</button>
-          <a class="btn btn-ghost" id="dl-hero" href="#profile">Скачать лаунчер</a>
+          <a class="btn btn-sun" href="#pricing">Выбрать тариф <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+          <button type="button" class="btn btn-ghost" id="preview-client"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v14H3zM3 9h18M10 9v10"/></svg> Открыть демо</button>
         </div>
+        <a id="dl-hero" href="#profile">Войти для скачивания</a>
       </div>
       <button id="time-toggle" type="button" aria-haspopup="dialog" aria-controls="theme-dialog" aria-expanded="false">
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18Z" fill="currentColor"/></svg>
@@ -435,8 +435,8 @@ try {setSunTheme(localStorage.getItem('sun.landscape'))}catch{setSunTheme('dusk'
   </div>
   <div class="wrap gui-wrap" id="interface">
     <div class="section-head">
-      <div><p class="eyebrow">Демо</p><h2 tabindex="-1" id="gui-title">Меню клиента</h2></div>
-      <p class="sub">Выберите категорию или найдите модуль по названию в меню Night.</p>
+      <div><p class="eyebrow">Интерактивное демо</p><h2 tabindex="-1" id="gui-title">Меню клиента</h2></div>
+      <p class="sub">Переключайте модули и меняйте настройки прямо здесь. В игре всё останется как было.</p>
     </div>
     <div class="gui night" role="region" aria-label="Sun Client 1.0 · Night ClickGUI">
       <div class="night-head">
@@ -444,7 +444,7 @@ try {setSunTheme(localStorage.getItem('sun.landscape'))}catch{setSunTheme('dusk'
         <p id="ng-sub"></p></div>
         <label class="night-search">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg>
-          <input id="ng-search" aria-label="Поиск по всем модулям" autocomplete="off" type="search" maxlength="40" placeholder="Search all modules...">
+          <input id="ng-search" aria-label="Поиск по всем модулям" autocomplete="off" type="search" maxlength="40" placeholder="Найти модуль">
         </label>
       </div>
       <div id="ng-grid"></div>
@@ -459,10 +459,10 @@ try {setSunTheme(localStorage.getItem('sun.landscape'))}catch{setSunTheme('dusk'
   </div>
 
   <div class="wrap feats">
-    <article><h3>Один аккаунт</h3><p>Войдите на сайте и подтвердите вход в лаунчер с помощью кода.</p></article>
+    <article><h3>Профиль</h3><p>Выберите имя и аватар. Для входа в лаунчер подтвердите аккаунт на сайте.</p></article>
     <article><h3>Память игры</h3><p>Установите лимит памяти Java во вкладке «Память». Лаунчер сохранит выбор.</p></article>
     <article><h3>Своё меню</h3><p>Меняйте фон главного экрана и расположение элементов интерфейса.</p></article>
-    <article><h3>Активация</h3><p>Активируйте лицензию в профиле сайта. Лаунчер проверит подписку при нажатии «Играть».</p></article>
+    <article><h3>Party</h3><p>Находите друзей по @username и принимайте заявки в профиле.</p></article>
   </div>
 </section>
 
